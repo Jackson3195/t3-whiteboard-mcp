@@ -1,0 +1,49 @@
+html, body, #root { margin: 0; height: 100%; overflow: hidden; font: 14px -apple-system, BlinkMacSystemFont, sans-serif; }
+#root > p { margin: 24px; }
+.whiteboard {
+  --bg: #fff; --fg: #24262d; --muted: #666d77; --line: #dfe3ea; --hover: #eef1f6; --accent: #3259cc;
+  color: var(--fg); background: var(--bg); height: 100%; display: flex; flex-direction: column;
+}
+.whiteboard[data-theme=dark] {
+  --bg: #202124; --fg: #f0f1f3; --muted: #b6bcc8; --line: #43454a; --hover: #34363c; --accent: #466fe5;
+}
+.bar, .actions, .selection, .row, .panel form, .notice { display: flex; align-items: center; }
+.bar { flex-wrap: wrap; gap: 5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.actions { margin-left: auto; gap: 2px; }
+:is(.bar, .selection, .panel, .notice) button {
+  color: inherit; background: transparent; border: 0; padding: 7px; border-radius: 7px;
+  font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 7px; cursor: pointer;
+}
+:is(.bar, .selection, .panel, .notice) button:hover:enabled { background: var(--hover); }
+:is(.bar, .selection, .panel) button:disabled { opacity: .5; cursor: default; }
+:is(.bar, .selection, .panel, .notice) svg { width: 16px; height: 16px; flex: none; stroke-width: 1.8; }
+.bar .title { font-size: 15px; font-weight: 620; max-width: min(36vw, 320px); }
+.title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar [role=status], .selection span, .panel p, .panel small { color: var(--muted); font-size: 12px; }
+.bar [role=status]::before { content: ''; display: inline-block; background: #32a475; width: 6px; height: 6px; border-radius: 50%; vertical-align: 2px; margin-right: 5px; }
+.bar .pending[role=status]::before { background: #df9521; }
+.actions .primary { background: var(--accent); color: white; font-weight: 600; padding: 8px 15px; margin-left: 4px; }
+.actions .primary:enabled:hover { background: #244ab9; }
+.canvas { position: relative; flex: 1; min-height: 0; isolation: isolate; }
+.panel, .selection, .notice { position: absolute; z-index: 999; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px #121b301a; }
+.selection { top: 9px; left: 50%; transform: translateX(-50%); padding: 2px 5px 2px 12px; gap: 5px; white-space: nowrap; }
+.panel { top: 6px; left: 10px; width: min(290px, 85%); padding: 12px; max-height: 80%; overflow: auto; }
+.panel > button, .panel .row { justify-content: space-between; width: 100%; overflow-wrap: anywhere; text-align: left; }
+.panel form { margin: 10px 0; gap: 5px; }
+.panel input { background: var(--hover); color: inherit; border: none; border-radius: 6px; padding: 9px; flex: 1; }
+.notice { left: 50%; transform: translateX(-50%); top: 60px; padding: 7px 12px; width: max-content; max-width: 84%; gap: 12px; border-color: #da923f; }
+@media(max-width: 530px) {
+  .bar { padding: 5px; }
+  .bar .title { max-width: 60vw; }
+  .actions { width: 100%; }
+  .actions .primary { margin-left: auto; }
+  .selection { top: 56px; }
+}
+.panel.layout { left: 50%; transform: translateX(-50%); }
+.layout p { margin: 4px 0 12px; line-height: 1.45; }
+.layout .row:has(input) { background: var(--hover); border-radius: 8px; padding: 4px; box-sizing: border-box; }
+.layout .row:has(input) button { color: var(--accent); font-weight: 600; }
+.layout label { color: var(--muted); font-size: 12px; }
+.layout input { width: 58px; padding: 5px; border-radius: 5px; background: var(--bg); }
+.layout-options { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
+.layout-options button:nth-child(3) { grid-column: 1 / -1; }

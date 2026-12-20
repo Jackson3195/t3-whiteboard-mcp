@@ -1,0 +1,134 @@
+import { DefaultColorStyle, DefaultSizeStyle, toRichText } from '@tldraw/tlschema';
+import { z } from 'zod';
+import { documentFor, schema } from './document.mjs';
+
+const coord = z.number().min(-1e7).max(1e7).optional();
+const length = z.number().positive().max(1e5).optional();
+
+function distinct(ids) {
+  const selected = new Set(ids);
+  if (selected.size !== ids.length) throw new Error('Specify each shape ID only once.');
+  return selected;
+}
+
+// The API uses the parent's coordinates. Stored terminals are relative to
+// the arrow's own (possibly rotated) origin, including inside a frame.
+function endpoint(shape, terminal, x, y, bindings) {
+  if (x === undefined && y === undefined) return;
+  if (x === undefined || y === undefined) throw new Error('Supply both coordinates for the ' + terminal + ' endpoint.');
+  if (bindings.some(b => b.props.terminal === terminal)) {
+    throw new Error('Detach the bound ' + terminal + ' endpoint in the editor first: ' + shape.id);
+  }
+  const dx = x - shape.x, dy = y - shape.y;
+  const cos = Math.cos(shape.rotation), sin = Math.sin(shape.rotation);
+  shape.props[terminal] = { x: cos * dx + sin * dy, y: cos * dy - sin * dx };
+}
+
+function edit(doc, changes) {
+  const shapeIds = changes.map(c => c.shapeId);
+  distinct(shapeIds);
+  const bindings = new Map();
+  for (const b of Object.values(doc.records)) {
+    if (b.typeName !== 'binding') continue;
+    if (!bindings.has(b.fromId)) bindings.set(b.fromId, []);
+    bindings.get(b.fromId).push(b);
+  }
+  for (const { shapeId, ...patch } of changes) {
+    const shape = doc.shape(shapeId, true);
+    const { props, type } = shape;
+    if (!Object.keys(patch).length) throw new Error('No changes supplied for ' + shapeId);
+    if (type === 'frame') throw new Error('Use frame_update for ' + shapeId);
+    const { text, color, size, w, h, dashed, x1, y1, x2, y2 } = patch;
+    const endpoints = [x1, y1, x2, y2].some(v => v !== undefined);
+    if (endpoints && type !== 'arrow') throw new Error('Only arrows have endpoints: ' + shapeId);
+    if ((w !== undefined || h !== undefined) && type !== 'geo') {
+      throw new Error('Only geo shapes accept w or h: ' + shapeId);
+    }
+    if (text !== undefined) {
+      if (!['text', 'note', 'geo', 'arrow'].includes(type)) throw new Error('No editable label on ' + shapeId);
+      if (type === 'text' && !text.trim()) throw new Error('Use board_delete to remove a text shape.');
+      props.richText = toRichText(text);
+      if (type === 'note') props.textLastEditedBy = null;
+    }
+    for (const [key, value] of Object.entries({ color, size, w, h })) {
+      if (value === undefined) continue;
+      if (!Object.hasOwn(props, key)) throw new Error('Unsupported ' + key + ' on ' + shapeId);
+      props[key] = value;
+    }
+    if (dashed !== undefined) {
+      if (!['geo', 'arrow'].includes(type)) throw new Error('Only geo shapes and arrows accept dashed.');
+      props.dash = dashed ? 'dashed' : 'solid';
+    }
+    if (type === 'geo' && h !== undefined) props.growY = 0;
+    if (type === 'note' && (text !== undefined || size !== undefined)) {
+      props.growY = 0;
+      props.fontSizeAdjustment = 1;
+    }
+    if (endpoints) {
+      const attached = bindings.get(shapeId) ?? [];
+      endpoint(shape, 'start', x1, y1, attached);
+      endpoint(shape, 'end', x2, y2, attached);
+      if (!attached.length && Math.hypot(props.start.x - props.end.x, props.start.y - props.end.y) < 1e-8) {
+        throw new Error('Arrow endpoints must differ: ' + shapeId);
+      }
+    }
+    schema.types.shape.validate(shape);
+  }
+  return { ...doc.commit(), shapeIds };
+}
+
+function remove(doc, shapeIds) {
+  const selected = distinct(shapeIds);
+  const groups = new Set();
+  for (const id of selected) {
+    const shape = doc.shape(id, true);
+    const child = doc.children(id).find(c => !selected.has(c.id));
+    if (child) {
+      throw new Error('Container has unselected children including ' + child.id +
+        '. List all descendants to delete them or use frame_remove to keep frame contents.');
+    }
+    if (!selected.has(shape.parentId) && doc.records[shape.parentId].type === 'group') {
+      groups.add(shape.parentId);
+    }
+  }
+  for (const id of groups) {
+    if (doc.children(id).filter(c => !selected.has(c.id)).length < 2) {
+      throw new Error('Ungroup first to avoid leaving fewer than two members in ' + id);
+    }
+  }
+  // A surviving bound arrow needs editor geometry to detach it correctly.
+  // Never silently remove that arrow or leave its binding dangling.
+  const bindingIds = [];
+  for (const b of Object.values(doc.records)) {
+    if (b.typeName !== 'binding' || (!selected.has(b.fromId) && !selected.has(b.toId))) continue;
+    if (!selected.has(b.fromId)) {
+      throw new Error('Detach the arrow ' + b.fromId + ' from ' + b.toId + ' or explicitly include it in the deletion.');
+    }
+    schema.types.binding.validate(b);
+    bindingIds.push(b.id);
+  }
+  for (const id of [...bindingIds, ...shapeIds]) delete doc.records[id];
+  return { ...doc.commit(), shapeIds, bindingIds };
+}
+
+export function registerShapes(tool, store, thread, panels, id) {
+  const write = { boardId: id, expectedRevision: z.int().positive() };
+  function load(args) {
+    return documentFor(store, thread, args);
+  }
+  tool('board_edit', 'Edit saved shapes in place in one revision. One change per shapeId. Use frame_update for frames and board_move to reposition. Arrow endpoints are unbound pairs x1,y1 or x2,y2 in parent coordinates.', {
+    ...write,
+    changes: z.array(z.strictObject({
+      shapeId: id,
+      text: z.string().max(2000).optional().describe('Replace the entire note, text, geo or arrow label with plain text.'),
+      color: z.enum(DefaultColorStyle.values).optional(),
+      size: z.enum(DefaultSizeStyle.values).optional(),
+      w: length.describe('Geo width'), h: length.describe('Geo height'),
+      dashed: z.boolean().optional().describe('Geo or arrow'),
+      x1: coord, y1: coord, x2: coord, y2: coord,
+    })).min(1).max(500),
+  }, args => edit(load(args), args.changes), false);
+  tool('board_delete', 'Delete only the listed saved shapes in one revision. Include all descendants of deleted containers. Surviving arrows bound to deleted targets block deletion. Use frame_remove to unwrap.', {
+    ...write, shapeIds: z.array(id).min(1).max(500),
+  }, args => remove(load(args), args.shapeIds), false, { destructiveHint: true });
+}

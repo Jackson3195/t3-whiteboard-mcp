@@ -1,0 +1,81 @@
+{
+  "start": 1797784017606,
+  "attempts": [
+    {
+      "authoringWallMs": 4421,
+      "sourceBytes": 393,
+      "input": {
+        "frame": "Orders",
+        "participants": [
+          "Web",
+          "API",
+          "DB"
+        ],
+        "workstreams": [
+          "UI",
+          "Data"
+        ],
+        "phases": [
+          {
+            "name": "Lookup",
+            "messages": [
+              [
+                "Web",
+                "API",
+                "GET order"
+              ],
+              [
+                "API",
+                "Web",
+                "Order",
+                true
+              ]
+            ],
+            "notes": [
+              "Show order",
+              "Read record"
+            ]
+          },
+          {
+            "name": "Submit",
+            "messages": [
+              [
+                "Web",
+                "API",
+                "POST order"
+              ],
+              [
+                "API",
+                "DB",
+                "Insert"
+              ],
+              [
+                "DB",
+                "API",
+                "Saved",
+                true
+              ],
+              [
+                "API",
+                "Web",
+                "Created",
+                true
+              ]
+            ],
+            "notes": [
+              "Disable button",
+              "Validate input"
+            ]
+          }
+        ]
+      },
+      "visibility": {
+        "inView": 6,
+        "coveredByPalette": 0
+      },
+      "wallMs": 5926,
+      "executionMs": 83.54
+    }
+  ],
+  "success": true
+}

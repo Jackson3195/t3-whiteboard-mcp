@@ -1,0 +1,35 @@
+---
+name: whiteboard-drawing
+description: Draw and organize editable diagrams, flows, frames and sticky-note plans on a T3 Code tldraw whiteboard using the whiteboards MCP. Use for opening a board, automatic layout, fitting frames around text, fixing clipped labels, framing a selection or focusing a diagram. Skip for tldraw application development, Mermaid output and standalone images.
+---
+
+# Whiteboard drawing
+
+Use the connected whiteboards MCP. For board-only requests keep chat minimal and leave views alone.
+
+Check `board_list` for the intended board, revision and selection. Prefer an explicit destination, then the active board. Pass `boardId` throughout. Resolve ambiguity before writing. Wait for unsaved edits to be saved. Request a smaller selection on `selectionOverflow`. On conflict or a lost reply read the affected content before retrying. Never overwrite from a compact read.
+
+## Draw once
+
+For new diagrams call `board_diagram` with `boardId`, `expectedRevision`, `frame` (name) and one `diagram` object. Use revision 0 only for a missing board. Add `pageId` on multi-page boards. Omit x and y to append below existing content. If complex shapes need a panel and none is open, use `board_read` and choose a clear x and y.
+
+- Flowcharts use `{"nodes":{"a":"Enter","b":{"shape":"diamond","text":"Valid?"},"c":"Save"},"edges":[["a","b"],["b","c","Yes"],["b","a","Retry"]]}`. Use the entry edge first for a cycle. Keep branch labels short. The tool fits decisions and routes attached arrows. Try `"direction":"right"` for wordy branches or `ROUTE_BLOCKED`. Split dense graphs if necessary.
+- Steps use `{"steps":["Open","Review","Save"]}`. Default direction is down. Use `"direction":"right"` for a horizontal chain.
+- Comparisons use `{"columns":[{"heading":"Evidence"},{"heading":"Decision"}],"rows":[["Tests passed","Ship"]],"arrows":true}`. Optional title, subtitle and per-column width and color.
+- Sequences use the following pattern. Messages use participant names, with a fourth value of true for replies. Omit workstreams and notes for a plain sequence. Use null to skip a sticky without shifting columns.
+
+```json
+{"boardId":"orders","expectedRevision":0,"frame":"Order lookup","diagram":{"participants":["App","API"],"workstreams":["Mobile","Backend"],"phases":[{"name":"Load","messages":[["App","API","GET /orders"],["API","App","Orders",true]],"notes":["Render results","Fetch orders"]}]}}
+```
+
+Preserve wording. The tool fits the frame around measured text and aligns phase notes. Keep each sticky within 180 characters and each save within 500 shapes including the frame. Check the returned revision, frameId, bounds and count.
+
+## Other work
+
+Use `board_draw` for manual layouts. Give boxes unique keys and add `{"type":"connector","from":"a","to":"b"}` in the same batch. For custom geometry check `dryRun:true` before saving. Warnings are estimates. Use zero-based shape indexes in `examples`. For clipped notes, set `height` to the largest `suggestedNoteHeights` value for that grid, allow room below and check again. Omit dryRun to save. Use `board_edit` for changes and `board_layout` for existing layouts. See [manual drawing and editing](references/manual.md) for selection, deletion, advanced layouts, frames, older servers and offline fitting.
+
+## Show only when requested
+
+Open the right sidebar by default. Call `board_open`, check `preview_status`, and follow the returned docking instructions. Keep the target private. Dock a matching controllable tab with `preview_open({tabId,open:true})`. For a new tab first use `preview_open({target,reuseExistingTab:false,open:true})`, then dock by tabId without a target. Leave it open. Use `board_open_inline` for explicit in-chat requests.
+
+Focus a saved frame with `frame_focus` on an idle, synced panel. Supply panelId if multiple panels match. A focus failure leaves the save intact. Never draw again just to retry focus.

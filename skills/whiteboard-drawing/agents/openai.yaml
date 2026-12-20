@@ -1,0 +1,4 @@
+interface:
+  display_name: "Whiteboard Drawing"
+  short_description: "Draw editable diagrams and plans in T3 Code with tldraw"
+  default_prompt: "Use $whiteboard-drawing to draw a task lifecycle sequence diagram with one row of implementation stickies per phase on my whiteboard."

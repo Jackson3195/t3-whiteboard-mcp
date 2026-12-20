@@ -1,0 +1,122 @@
+{
+  "start": 1797784008851,
+  "attempts": [
+    {
+      "authoringWallMs": 6888,
+      "sourceBytes": 817,
+      "input": {
+        "name": "Orders",
+        "w": 1760,
+        "h": 624,
+        "items": [
+          {
+            "type": "sequence",
+            "x": 40,
+            "y": 40,
+            "participants": [
+              "Web",
+              "API",
+              "DB"
+            ],
+            "phases": [
+              {
+                "name": "Lookup",
+                "messages": [
+                  {
+                    "from": "Web",
+                    "to": "API",
+                    "text": "GET order"
+                  },
+                  {
+                    "from": "API",
+                    "to": "Web",
+                    "text": "Order",
+                    "reply": true
+                  }
+                ]
+              },
+              {
+                "name": "Submit",
+                "messages": [
+                  {
+                    "from": "Web",
+                    "to": "API",
+                    "text": "POST order"
+                  },
+                  {
+                    "from": "API",
+                    "to": "DB",
+                    "text": "Insert"
+                  },
+                  {
+                    "from": "DB",
+                    "to": "API",
+                    "text": "Saved",
+                    "reply": true
+                  },
+                  {
+                    "from": "API",
+                    "to": "Web",
+                    "text": "Created",
+                    "reply": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "x": 1296,
+            "y": 52,
+            "text": "UI",
+            "size": "l"
+          },
+          {
+            "type": "text",
+            "x": 1520,
+            "y": 52,
+            "text": "Data",
+            "size": "l"
+          },
+          {
+            "type": "notes",
+            "x": 1296,
+            "y": 116,
+            "colors": [
+              "light-blue",
+              "yellow"
+            ],
+            "rows": [
+              [
+                "Show order",
+                "Read record"
+              ]
+            ]
+          },
+          {
+            "type": "notes",
+            "x": 1296,
+            "y": 356,
+            "colors": [
+              "light-blue",
+              "yellow"
+            ],
+            "rows": [
+              [
+                "Disable button",
+                "Validate input"
+              ]
+            ]
+          }
+        ]
+      },
+      "visibility": {
+        "inView": 6,
+        "coveredByPalette": 0
+      },
+      "wallMs": 8440,
+      "executionMs": 85.01
+    }
+  ],
+  "success": true
+}

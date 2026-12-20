@@ -1,0 +1,348 @@
+{
+  "1": {
+    "before": {
+      "inputBytes": 301,
+      "calls": 1,
+      "labels": [
+        "Draft task",
+        "Save task",
+        "Show task"
+      ],
+      "arrows": 2
+    },
+    "after": {
+      "inputBytes": 48,
+      "calls": 1,
+      "labels": [
+        "Draft task",
+        "Save task",
+        "Show task"
+      ],
+      "arrows": 2
+    }
+  },
+  "2": {
+    "before": {
+      "writes": 2,
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 880,
+        "h": 160
+      },
+      "children": 5
+    },
+    "after": {
+      "writes": 1,
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 880,
+        "h": 160
+      },
+      "children": 5
+    }
+  },
+  "3": {
+    "before": {
+      "fitMs": 389,
+      "minMargin": 20,
+      "writes": 2,
+      "frame": {
+        "w": 780,
+        "h": 422
+      },
+      "bytesToSpecify": 664
+    },
+    "after": {
+      "fitMs": 382,
+      "minMargin": 20,
+      "writes": 1,
+      "frame": {
+        "w": 780,
+        "h": 422
+      },
+      "bytesToSpecify": 327
+    }
+  },
+  "4": {
+    "before": {
+      "before": {
+        "startGap": 15,
+        "endGap": 15,
+        "hits": 0
+      },
+      "moved": {
+        "startGap": 15,
+        "endGap": 134,
+        "hits": 0
+      },
+      "reloaded": {
+        "startGap": 15,
+        "endGap": 134,
+        "hits": 0
+      },
+      "layout": "Cannot identify both endpoints",
+      "bindings": 0
+    },
+    "after": {
+      "before": {
+        "startGap": 0,
+        "endGap": 24,
+        "hits": 0
+      },
+      "moved": {
+        "startGap": 0,
+        "endGap": 23,
+        "hits": 0
+      },
+      "reloaded": {
+        "startGap": 0,
+        "endGap": 23,
+        "hits": 0
+      },
+      "layout": "ok",
+      "bindings": 2
+    }
+  },
+  "5": {
+    "before": {
+      "shapes": 20,
+      "centers": [
+        216,
+        456
+      ],
+      "notes": [
+        216,
+        216,
+        456,
+        456
+      ],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 1760,
+        "h": 624
+      },
+      "writes": 2
+    },
+    "after": {
+      "shapes": 20,
+      "centers": [
+        216,
+        456
+      ],
+      "notes": [
+        216,
+        216,
+        456,
+        456
+      ],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 1760,
+        "h": 624
+      },
+      "writes": 1
+    }
+  },
+  "6": {
+    "before": {
+      "layout": "Flow layout needs an acyclic graph. Use a grid for cycles.",
+      "paths": [
+        {
+          "startGap": 8,
+          "endGap": 8,
+          "hits": 0
+        },
+        {
+          "startGap": 8,
+          "endGap": 8,
+          "hits": 0
+        },
+        {
+          "startGap": 8,
+          "endGap": 8,
+          "hits": 0
+        },
+        {
+          "startGap": 8,
+          "endGap": 8,
+          "hits": 0
+        }
+      ],
+      "bindings": 0,
+      "decision": "rectangle",
+      "texts": [
+        "Enter credentials",
+        "No",
+        "Open dashboard",
+        "Retry",
+        "Show error",
+        "Valid?",
+        "Yes"
+      ]
+    },
+    "after": {
+      "layout": "ranked without back edge",
+      "paths": [
+        {
+          "startGap": 0,
+          "endGap": 12,
+          "hits": 0
+        },
+        {
+          "startGap": 0,
+          "endGap": 10,
+          "hits": 0
+        },
+        {
+          "startGap": 0,
+          "endGap": 10,
+          "hits": 0
+        },
+        {
+          "startGap": 0,
+          "endGap": 11,
+          "hits": 0
+        }
+      ],
+      "bindings": 8,
+      "decision": "diamond",
+      "texts": [
+        "Enter credentials",
+        "No",
+        "Open dashboard",
+        "Retry",
+        "Show error",
+        "Valid?",
+        "Yes"
+      ]
+    }
+  },
+  "7": {
+    "before": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 580,
+        "h": 160
+      },
+      "intersections": 2,
+      "originalsPreserved": true
+    },
+    "after": {
+      "frame": {
+        "x": 0,
+        "y": 210,
+        "w": 580,
+        "h": 160
+      },
+      "intersections": 0,
+      "originalsPreserved": true
+    }
+  },
+  "8": {
+    "before": {
+      "initial": {
+        "inView": 0,
+        "coveredByPalette": 0
+      },
+      "focused": {
+        "inView": 6,
+        "coveredByPalette": 2
+      },
+      "final": {
+        "inView": 6,
+        "coveredByPalette": 2
+      },
+      "manualRequests": 1,
+      "busy": "rejected"
+    },
+    "after": {
+      "initial": {
+        "inView": 0,
+        "coveredByPalette": 0
+      },
+      "focused": {
+        "inView": 6,
+        "coveredByPalette": 2
+      },
+      "final": {
+        "inView": 6,
+        "coveredByPalette": 0
+      },
+      "manualRequests": 0,
+      "busy": "rejected"
+    }
+  },
+  "9": {
+    "before": {
+      "clipped": 1,
+      "warnings": [],
+      "writes": 2
+    },
+    "after": {
+      "warnings": [
+        "possible-text-clip",
+        "overlap",
+        "unresolved-connector"
+      ],
+      "clean": [],
+      "writes": 0
+    }
+  },
+  "10": {
+    "before": {
+      "guideBytes": 14909,
+      "textCount": 17,
+      "files": 2
+    },
+    "after": {
+      "guideBytes": 1251,
+      "textCount": 17,
+      "files": 1
+    }
+  },
+  "11": {
+    "before": {
+      "writes": 2,
+      "agentRequests": 3,
+      "internalOperations": 3,
+      "inputBytes": 862,
+      "times": [
+        100.45,
+        100.88,
+        83.57,
+        82.99,
+        82.73,
+        84.54,
+        83.89,
+        82.88,
+        84.26,
+        92.5
+      ],
+      "medianMs": 84.08
+    },
+    "after": {
+      "writes": 1,
+      "agentRequests": 1,
+      "internalOperations": 2,
+      "inputBytes": 444,
+      "times": [
+        83.79,
+        83.6,
+        84.05,
+        84.1,
+        83.37,
+        83.85,
+        84.86,
+        83.29,
+        83.45,
+        83.36
+      ],
+      "medianMs": 83.69
+    }
+  }
+}

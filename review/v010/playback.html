@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whiteboard v0.10 • Drawing trials</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground,CanvasText);font:14px/1.45 var(--font-sans,system-ui);font-variant-numeric:tabular-nums}
+#drawing-trials{max-width:1000px;margin:auto;--old:var(--chart-3,SteelBlue);--new:var(--chart-1,Teal)}
+h2{font-size:16px;font-weight:600;margin:0 0 10px}.legend,.controls,.statement{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.legend,.hint{font-size:12px;color:color-mix(in srgb,currentColor 85%,transparent)}
+.legend i{display:inline-block;height:9px;width:9px;border-radius:2px;margin-right:6px}.old{background:var(--old)}.new{background:var(--new)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:14px 0 5px}
+.pair{font-size:13px;display:grid;grid-template-columns:minmax(30px,1fr) 68px;align-items:center;gap:3px 5px}
+.pair b{grid-column:1/-1;font-weight:500}.pair em{font-style:normal;text-align:right}
+.track{background:color-mix(in srgb,currentColor 7%,transparent);height:10px;border-radius:2px;overflow:hidden}
+.track span{display:block;height:100%}hr{border:0;border-top:1px solid var(--border,GrayText);margin:15px 0}
+button,select{font:inherit;color:inherit;background:var(--card,Canvas);border:1px solid var(--border,GrayText);border-radius:7px;padding:6px 9px;max-width:100%}
+option{background:var(--card,Canvas);color:var(--card-foreground,CanvasText)}select{flex:1;min-width:0;font-weight:500}
+.controls{gap:6px}button[aria-pressed=true]{background:var(--primary,Highlight);color:var(--primary-foreground,HighlightText)}
+.statement{min-height:67px;align-content:center;gap:4px;display:grid;padding:8px 0}#capt{font-size:14px;font-weight:500}#scope{font-size:13px}
+#view{border-radius:8px;overflow:hidden;aspect-ratio:1080 / 760;position:relative;display:grid;align-items:center}
+#view img{display:block;width:100%;height:auto}#view .stats{display:grid;gap:24px;padding:20px}
+#view .stats .pair{grid-template-columns:auto 92px;font-size:15px}#view .stats .track{height:17px}
+@media(max-width:550px){.metrics{grid-template-columns:1fr;gap:6px}.pair{grid-template-columns:126px 1fr 64px;gap:1px 5px}.pair b{grid-column:1;grid-row:span 2}#view .pair b{grid-column:1/-1;grid-row:auto}.controls select{flex-basis:100%}#view{aspect-ratio:auto;min-height:200px}#view .stats{padding:5px;gap:10px}button,select{height:44px}}
+</style></head><body>
+<main id="drawing-trials">
+<h2>Framed TODO diagram · 20 editable shapes</h2>
+<div class="legend"><span><i class="old"></i>v0.9</span><span><i class="new"></i>Prototype</span></div>
+<div class="metrics" id="summary"></div>
+<div class="hint">Ten scripted runs per approach. Input excludes routing metadata. Timing excludes agent work.</div>
+<hr>
+<div class="controls"><select id="feature" aria-label="Experiment"></select>
+<button type="button" id="before">Before</button><button type="button" id="after">After</button><button type="button" id="failure">Failure case</button></div>
+<div class="statement" aria-live="polite"><div id="capt"></div><div id="scope"></div></div>
+<div id="view"></div>
+</main>
+<script>
+const root=document.getElementById('drawing-trials')
+const elem=id=>root.querySelector('#'+id)
+const d=/*DATA*/null
+const pictures=/*PHOTOS*/{}
+const rows=[
+ ['Semantic drawing','Three cards and two arrows with explicit positions.','Three labels produce the same geometry.','The chain generates loose arrows. Bindings were tested separately in case 4.'],
+ ['Automatic frame','The empty frame saves before its contents.','One revision saves the frame and all five children.','Invalid geometry left no partial frame.'],
+ ['Text fitting','The existing helper fits all four labels.','The same helper runs inside the prototype.','Readable at the same size. Starting Chromium still costs about 0.4 s.'],
+ ['Native bindings','Moving the destination leaves a detached arrow.','The arrow follows the card and survives reload.','Flow layout also succeeds after the move.'],
+ ['Sequence and notes','Hand-placed headings and sticky rows.','Messages and notes share a generated phase layout.','All 20 shape properties and positions match. The palette overlaps both views.'],
+ ['Flow and retry','The retry edge prevents automatic flow layout.','The prototype ranks the main path and curves the retry.','One loop works. Skip edges cross cards and parallel labels overlap.'],
+ ['Placement','A forced origin overlaps two existing cards.','The frame moves below both cards.','Manual placement after reading the board also avoided both cards. The prototype only handles plain boxes and frames.'],
+ ['Focus','The standard focus leaves two items under the palette.','A camera adjustment clears both items.','Tested at 1080 × 760. The prototype uses simulated zoom input.'],
+ ['Layout validation','The board accepts a clipped label, overlapping cards and a loose connector.','The preflight flags all three and leaves the board blank.','Equal-width cards only. A connector through another card went undetected.'],
+ ['Guide length','The general guide and layout recipes cover many workflows.','A shorter guide handles the supported examples.','Keep the full fallback. Byte counts do not measure reasoning.'],
+ ['Execution time','An explicit frame, drawing and focus need three calls.','The prototype still commits and focuses separately.','One Opus pilot, baseline first. The second attempt may benefit from practice.']
+]
+function bars(label,a,b,suffix=''){
+ const block=document.createElement('div');block.className='pair'
+ const title=document.createElement('b');title.textContent=label;block.append(title)
+ for(const [v,cls] of [[a,'old'],[b,'new']]){
+  const t=document.createElement('div');t.className='track'
+  const line=document.createElement('span');line.style.width=100*v/Math.max(a,b)+'%';line.className=cls
+  const val=document.createElement('em');val.textContent=v.toLocaleString('en-US')+suffix
+  t.append(line);block.append(t,val)
+ }
+ return block
+}
+const a=d[11].before,b=d[11].after
+elem('summary').append(bars('Input bytes',a.inputBytes,b.inputBytes),bars('Saved revisions',a.writes,b.writes),bars('Median local time',a.medianMs,b.medianMs,' ms'))
+const choose=elem('feature')
+rows.forEach(([name],i)=>choose.add(new Option(String(i+1).padStart(2,'0')+'   '+name,i+1)))
+let side='after'
+function refresh(){
+ const id=Number(choose.value),row=rows[id-1],old=side==='before'
+ elem('failure').hidden=![5,6].includes(id)
+ if(elem('failure').hidden&&side==='failure')side='after'
+ for(const key of ['before','after','failure'])elem(key).setAttribute('aria-pressed',String(key===side))
+ elem('capt').textContent=row[old?1:2];elem('scope').textContent=row[3]
+ if(side==='failure') {
+   elem('capt').textContent=id===5?'A 178-character note overflows at the allowed length.':'The direct arrow from A to C runs through B.'
+   elem('scope').textContent=id===5?'Measure note height before computing phase spacing.':'The path and its label both need clearance.'
+ }
+ const src=pictures[id+'-'+side]
+ const canvas=elem('view');canvas.replaceChildren()
+ if(src){const img=new Image();img.alt=row[0]+' • '+side;img.src=src;canvas.append(img);return}
+ const list=document.createElement('div');list.className='stats'
+ if(id===2)list.append(bars('Writes',2,1),bars('Editable children',5,5))
+ if(id===10)list.append(bars('Guidance bytes',d[10].before.guideBytes,d[10].after.guideBytes),bars('Preserved labels',17,17))
+ if(id===11)list.append(bars('Opus pilot · time to validated board',8.44,5.93,' s'),bars('Prompt to JSON submission',6.89,4.42,' s'),bars('Submitted JSON bytes',817,393),bars('Internal MCP operations · TODO control',3,2))
+ if(id===1)list.append(bars('Input bytes',301,48),bars('Shapes',5,5))
+ canvas.append(list)
+}
+choose.value='6';choose.onchange=()=>{if(side==='failure')side='after';refresh()}
+for(const key of ['before','after','failure'])elem(key).onclick=()=>{side=key;refresh()}
+refresh()
+</script></body></html>

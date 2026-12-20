@@ -1,0 +1,37 @@
+{
+  "name": "t3-whiteboard-mcp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24.2.0"
+  },
+  "scripts": {
+    "build": "npm run build:editor && mkdir -p .build && swiftc -O helper/*.swift -o .build/whiteboard-helper",
+    "setup": "npm run build && node scripts/setup.mjs",
+    "probe": "node scripts/probe.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "build:editor": "node scripts/build-editor.mjs",
+    "test:editor": "npm run build:editor && node --test test/editor.browser.mjs",
+    "benchmark": "node review/benchmark.mjs",
+    "test:diagram": "npm run build:editor && node --test test/diagram.test.mjs review/verification/v010.mjs review/verification/v011.mjs",
+    "benchmark:flow": "node review/flow-benchmark.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tldraw/assets": "^5.7.0",
+    "@tldraw/tlschema": "^5.7.0",
+    "@tldraw/utils": "^5.7.0",
+    "lucide-react": "^1.94.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tldraw": "^5.7.0",
+    "ws": "^8.23.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "version": "0.11.0"
+}

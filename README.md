@@ -1,0 +1,317 @@
+# T3 Whiteboard MCP
+
+A local whiteboard for each T3 Code conversation. Save board documents through MCP and return to the same revision after restarting T3 Code.
+
+**This is a local development prototype for macOS.** Ask T3 Code to “open my whiteboard” to open the tldraw editor in a browser tab in the side panel. Ask for an inline whiteboard to embed the editor in chat. Both views share the same saved revisions. The LaunchAgent runs one shared server while the desktop app is open. Each conversation has its own boards.
+
+Setting up another Mac? Follow the [team installation guide](INSTALL.md) for setup, verification, updates and removal.
+
+## Draw and save
+
+- Open the board title menu to create a named board or switch boards. A forked conversation starts empty.
+- Draw, select, duplicate, delete and undo in the editor. **Save** sends a single revision-checked update, including new media. The side panel saves directly to the local service. The inline view uses [T3 Code approval for writes and downloads](https://github.com/pingdotgg/t3code/blob/main/docs/user/html-renders.md). Save before leaving the view.
+- Select several shapes or a single frame, then choose **Layout** to arrange them. Use **⌘Z** to undo the arrangement or **Save** to keep it.
+- To edit, move or delete shapes through chat, select them, save, then describe the change. For example, “Turn the selected sticky green and change its text to Done.” The side panel shares selection IDs and pending status via `board_list`. The inline editor sends MCP model context.
+- The side panel applies new saved revisions while the board is clean. If you have unsaved changes, it offers **New version · Reload** instead. Save conflicts do not merge automatically. Copy or export pending work before confirming a discard. The inline view always requires a reload to see newer revisions.
+- Open **Revision history** to load an older drawing. Saving it creates another revision. Camera, selection and undo state stay local to the editor.
+- Export downloads a PNG of the selection or the current page through the browser or inline host. Use the expand icon when the host offers fullscreen.
+
+The editor reads the latest revision whenever it opens. An empty object represents a blank canvas. Nonempty documents use [tldraw document snapshots](https://tldraw.dev/examples/snapshots). Arbitrary JSON saved with Phase 2 remains readable through MCP, but the editor cannot display it as a drawing.
+
+## Run the local server
+
+Use a logged-in macOS desktop session with T3 Code, the Xcode Command Line Tools and Node.js 22.18+ on the 22.x line or 24.2 and later.
+
+From this checkout, build the Swift helper and generate the per-user LaunchAgent configuration.
+
+```sh
+npm ci
+npm run setup
+```
+
+The editor build embeds the SDK, English UI, fonts and icons in `dist/editor.html`. No asset server is required. Rebuild with `npm run build:editor` after editing the UI and open a fresh board view.
+
+**Licensing** — The default build without a key is for local development only. A production build requires a [valid tldraw license](https://tldraw.dev/sdk-features/license-key) for its host. Supply `TLDRAW_LICENSE_KEY` at build time. The client bundle includes this value. The build fails if `NODE_ENV=production` is requested without a key.
+
+Setup verifies the installed app's bundle ID (`com.t3tools.t3code`) with AppKit. It writes a plist under `.build/` with absolute paths to this checkout and the current Node executable. Rerun setup if either path changes.
+
+To try it for the current login session, load the generated agent. Open T3 Code before running the probe. No chat is required.
+
+```sh
+launchctl bootstrap "gui/$(id -u)" "$PWD/.build/local.t3-whiteboards.helper.plist"
+npm run probe
+```
+
+The probe prints `pong` and the server PID. Closing the last window or cancelling Quit keeps that PID. After quitting T3 Code, the probe should time out without starting a server. Reopening the app should produce a new PID. The helper logs readiness, exits and retries to `.build/helper.log`.
+
+Unload the agent before rebuilding or switching to login startup.
+
+```sh
+launchctl bootout "gui/$(id -u)/local.t3-whiteboards.helper"
+```
+
+For startup at each login, keep the checkout in place and load a copy from your LaunchAgents directory.
+
+```sh
+mkdir -p "$HOME/Library/LaunchAgents"
+agent="$HOME/Library/LaunchAgents/local.t3-whiteboards.helper.plist"
+install -m 644 .build/local.t3-whiteboards.helper.plist "$agent"
+launchctl bootstrap "gui/$(id -u)" "$agent"
+```
+
+To disable login startup, unload the agent as above and remove the copied plist.
+
+## Connect T3 Code
+
+Register a local stdio MCP server named `whiteboards` in T3 Code. Use the first line printed below for the command and the second as its only argument.
+
+```sh
+node -p 'process.execPath'
+printf '%s\n' "$PWD/server/connector.mjs"
+```
+
+Leave the environment overrides empty. T3 Code supplies `T3CODE_THREAD_ID` for each conversation. A fixed value would route unrelated conversations to the same boards. Restart the provider session if the tools have not appeared after registration. Update the registration if the checkout or Node executable moves.
+
+The connector exits with an error on stderr if the ID is missing. It binds the ID once on a private socket and restores the MCP handshake after a server restart. The server rejects extra tool arguments, including thread overrides. Like the rest of the local workspace, the socket trusts programs running under your macOS account.
+
+## Drawing skill for Codex
+
+The [whiteboard-drawing skill](skills/whiteboard-drawing/SKILL.md) teaches Codex how to batch editable shapes, align sticky notes to sequence phases, work with frames and open the right sidebar. It uses the connected `whiteboards` server. To install it for your account, run these commands once from the checkout.
+
+```sh
+skills="${CODEX_HOME:-$HOME/.codex}/skills"
+mkdir -p "$skills"
+ln -s "$PWD/skills/whiteboard-drawing" "$skills/"
+```
+
+Keep the checkout in place so changes to the skill are picked up. Try “Use $whiteboard-drawing to draw the checkout sequence in a frame and add a row of implementation stickies per phase.” Codex can also select the skill automatically for whiteboard requests.
+
+## Use the board tools
+
+Ask the agent to open the board with ID `main` and name `Sketch`. Opening the same ID again preserves its contents and name.
+
+| Tool | Operation |
+| --- | --- |
+| `board_open` | Prepare a side-panel tab. Supply an optional `boardId` and initial `name`. The default ID is `default`. |
+| `board_open_inline` | Open the same editor in chat on hosts supporting MCP Apps. |
+| `board_list` | List IDs, names, current revisions and any connected side panels in this conversation. |
+| `board_read` | Read the latest snapshot by `boardId`, or pass a specific `revision`. Use `compact: true` for IDs, positions and labels. |
+| `board_diagram` | Fit flowcharts, steps, comparisons or a sequence with aligned notes inside a new frame in one revision. |
+| `board_draw` | Append editable text, boxes, arrows, sticky grids and sequence diagrams in one revision. |
+| `board_layout` | Arrange selected shapes or fit a frame around its arranged contents. Set `dryRun: true` to inspect the proposed changes. |
+| `board_edit` | Patch saved shapes by ID in one revision. Change labels, colors, sizes, box dimensions, dashes and unbound arrow endpoints. |
+| `board_delete` | Remove explicitly listed shapes and their outgoing bindings in one revision. |
+| `frame_list` | List saved frames with names, colours, local bounds, rotation, containing page, parent and direct child IDs. Optionally filter by `pageId`. |
+| `frame_create` | Create a named frame from a rectangle or wrap existing shapes by ID. Returns the new `frameId` and revision. |
+| `frame_update` | Change a frame's `name`, `color`, `w` or `h`. Resizing can clip contents without scaling them. |
+| `frame_focus` | Switch to a frame's page and zoom a single live side panel to the frame without saving. |
+| `frame_remove` | Unwrap a frame, leaving its contents in the original parent. Clipped portions become visible. |
+| `board_history` | List 50 revisions at a time. Use `before` for older entries. |
+| `board_move` | Move saved shapes by `dx` and `dy` with `boardId`, `shapeIds` and `expectedRevision`. |
+| `board_update` | Save a complete current tldraw document or `{}` as `snapshot` with `boardId`, optional `name` and `expectedRevision`. Use 0 to create or the exact last revision to update. |
+| `board_asset_put` | Store base64 `data` on an existing `boardId`. Use the returned `assetId` in the snapshot. |
+| `board_asset_read` | Retrieve base64 data by `boardId` and `assetId`. |
+
+Writes commit before the server returns a new revision. After a conflict or lost reply, read the latest board and merge changes before retrying. The connector never replays an interrupted save.
+
+The first open or save creates `~/.t3-whiteboards/boards.sqlite`. It keeps the current document and full revisions, including the last saved revision of existing Phase 2 boards. Binary files live separately under `~/.t3-whiteboards/assets/`, scoped to the thread and board. Snapshots are limited to 4 MiB of JSON and each asset to 3 MiB before base64 encoding. Node 22 may print an experimental SQLite warning to stderr.
+
+The installed desktop host accepts a 5 MiB app and 256 KiB messages from the iframe. The editor compresses larger documents, limits individual imports to 150 KiB, and reduces PNG resolution if needed. A save that still exceeds the message limit stays pending. The direct MCP storage limits above are larger.
+
+### Flowcharts and checks in v0.11
+
+Use `board_diagram` for a branching flow. The server measures labels, sizes rectangles and diamonds, routes bound arrows, and fits the frame to the result. The following request creates a new board in a single revision.
+
+```json
+{
+  "boardId": "login", "expectedRevision": 0, "frame": "Authentication",
+  "diagram": {
+    "nodes": {
+      "login": "Enter credentials",
+      "validate": {"shape":"diamond", "text":"Valid?"},
+      "success": "Open dashboard",
+      "failure": "Show error"
+    },
+    "edges": [
+      ["login","validate"], ["validate","success","Yes"],
+      ["validate","failure","No"], ["failure","login","Retry"]
+    ]
+  }
+}
+```
+
+- Direction defaults to `down` and also accepts `right`. Node declaration order is immaterial. Edge order guides branch order and the entry into a closed cycle. Use two distinct node keys per edge. Parallel edges and return paths are supported. Keep edge labels brief (120 characters maximum). Spacing accounts for branch label widths. Try `right` for wordy branches. Long diamond questions may receive line breaks at spaces to fit the sloping sides.
+- The router uses native straight or circular arrows. It checks card clearance and separates parallel paths and labels. Very dense graphs can still have edge crossings. If no safe route is found, `ROUTE_BLOCKED` leaves the revision unchanged. Change direction or split the drawing. Moving a card keeps arrows attached. Routing is calculated at creation time.
+- To check manual geometry, add `dryRun:true` to `board_draw`. No revision is written. `warnings` lists detected issues and `examples` maps each warning to the first affected zero-based shape indexes in the expanded batch. Checks include stacked connectors and use estimated label rectangles and authored paths. They can give conservative warnings. They cover the new batch and its frame only. Manual sequence lifelines are unsupported. Use `board_diagram` for sequences. Correct warnings and omit dryRun to save.
+- Manual `notes` items have a default `height` of 200 px. On a possible overflow, the dry run returns `suggestedNoteHeights` by zero-based generated shape index. Apply the largest suggested height for each grid and extend its frame if needed. The default row spacing is the height plus 24 px. An explicit `rowHeight` still controls spacing. Rerun the check before saving.
+- `frame_focus` reserves space for the title and measures the available canvas around editor controls before centering the frame. Camera zoom limits still apply to very large diagrams. Reload previously open panels once after saving to pick up the new focus and page measurement code.
+- Run `npm run test:diagram` for [release verification](review/verification/README.md) and `npm run benchmark:flow` for a disposable browser test timed through rendered geometry checks.
+
+### Fitted diagrams in v0.10
+
+Use `board_diagram` for a new framed drawing. The server measures text in one batch, builds native shapes and saves once. The receipt gives the revision, frame ID, page ID, bounds and total shape count including the frame. Use a filtered `board_read` with that frame ID if individual IDs are needed. Use `frame_focus` separately to show it.
+
+```json
+{
+  "boardId": "orders", "expectedRevision": 0, "frame": "Order lookup",
+  "diagram": {
+    "participants": ["App", "API"], "workstreams": ["Mobile", "Backend"],
+    "phases": [
+      {"name": "Load", "messages": [["App","API","GET /orders"],["API","App","Orders",true]], "notes": ["Render results","Fetch orders"]},
+      {"name": "Retry", "messages": [["App","API","Retry request"]], "notes": [null,"Deduplicate requests"]}
+    ]
+  }
+}
+```
+
+- For a linear process use `diagram: {steps: ["Open", "Review", "Save"], direction: "down"}`. Choose `right` for a horizontal chain. For comparisons use `diagram: {columns: [{heading: "Evidence"}, {heading: "Decision"}], rows: [["Tests passed", "Ship"]], arrows: true}`. Optional fields include title, subtitle, column color and width. Step and comparison connectors follow moved cards.
+- A sequence takes two to twelve participants. Each message names two distinct participants and a single-line label. Add true for replies. Each phase can supply one note of up to 180 characters per workstream. Null keeps a slot empty. Omit workstreams and notes for a plain sequence. Message arrows and lifelines keep their time positions.
+- Revision zero creates a missing board. For existing boards pass the current revision and specify a page on multi-page boards. The origin defaults to (0, 0) on empty pages. On occupied pages the next diagram starts 80 px below stored bounds for unrotated boxes, frames, media and notes. For more complex objects a clean panel measures the page. Without a current panel supply an explicit x and y. The caller owns clearance at explicit positions. Each diagram can contain 500 shapes including the frame. Invalid requests and revision conflicts leave no partial drawing.
+- A connected panel measures the bundled sans font. Without one, a temporary offline Chromium page uses the same code. Install Brave, Chrome or Playwright Chromium for headless drawing. A busy panel can reject a measurement. Unsaved drafts block writes, including during measurement.
+- For manually positioned content, `board_draw` accepts either an existing `frameId` or a new `frame: {name, x, y, w, h}` with explicit bounds. Coordinates inside are frame-local. Give boxes unique `key` strings and include `{type: "connector", from: "a", to: "b", text: "Yes"}` in the same batch. Optional `bend` sets curvature. Manual geometry, diamond labels, arrow routing and obstacle clearance remain the caller's responsibility. The original `arrow` item remains unbound.
+- Run `npm run test:diagram` for the [release checks](review/verification/README.md). Run `npm run benchmark` to measure the live MCP paths on disposable boards.
+
+### Faster agent workflows in v0.9
+
+- **Edit a selection.** `board_list` returns the selection count and IDs from clean, synced side panels. Up to ten selected shapes include a short label (120 characters), type, color and parent information when available. Use these IDs directly for simple edits. For more detail, call `board_read` with `{"boardId":"default","scope":"selection"}`. Specify `panelId` if several tabs show this board. More than 500 selected shapes sets `selectionOverflow` and withholds all IDs. Refresh older tabs after saving to enable the new selection details.
+- **Find shapes.** Try `{"boardId":"default","type":"note","search":"deploy","limit":10}` with `board_read`. Combine case-insensitive label search, tldraw `type`, `pageId`, `frameId` (all descendants) and either `shapeIds` or live selection. Filters imply compact output with related bindings, a total and an optional `nextOffset`. Pass that value as `offset` for the next page (maximum 500 shapes). Pin the returned `revision` for consistent pagination on saved content. Selection requires the current board and cannot be combined with a revision.
+- **Draw on a new board.** `board_draw` with `expectedRevision: 0` creates a missing board and its contents in a single save without opening a view. An existing ID returns a conflict. Set `summary: true` when you only need the revision, shape count and authored bounds. These bounds use saved dimensions and arrow endpoints in parent coordinates. Auto-sized text, label overflow and rendered sticky heights need live measurement. Keep the default ID response if you will wrap or edit the shapes.
+- **Protect pending edits.** A connected side panel reporting unsaved changes blocks agent writes on that board, including layout previews and asset uploads. The panel can still save its own draft. Offline and inline drafts are outside the server's live panel registry. Save them before asking an agent to edit. Only a complete, valid current tldraw document or an explicit blank `{}` can replace a snapshot. Earlier revisions remain readable.
+- **Recover from errors.** Tool failures include a readable message and structured `error`, `message` and `action`. A `REVISION_CONFLICT` includes `expectedRevision` and `currentRevision`. Check affected shapes before retrying. For `UNSAVED_CHANGES`, let the user save first.
+
+Run `npm run build:editor` and `npm run benchmark` with the same browser setup as the editor tests. The [benchmark](review/PERFORMANCE.md) uses temporary boards and measures MCP calls, structured JSON bytes and browser rendering. It excludes model reasoning and T3 docking.
+
+### Automatic layouts
+
+Layout runs on request. Select a frame by its heading to arrange its direct children and resize it with 40 px of padding. Select individual shapes to arrange just those shapes, keeping their parent unchanged. Select whole groups to move them as units. Include the arrows between the selected shapes.
+
+| Layout | MCP mode | Behavior |
+| --- | --- | --- |
+| Grid | `grid` | Align columns and rows using the largest item in each. Choose the column count or leave it on Auto. |
+| Single row or column | `row`, `column` | Place items in one horizontal or vertical line. |
+| Align existing rows | `rows` | Preserve headings and rows with top edges within 12 px. Order cells left to right, align columns and grow rectangular boxes to the tallest cell in each row. |
+| Flow right or down | `flow-right`, `flow-down` | Follow directed arrows from sources to destinations and center branching layers. Requires an acyclic graph. |
+
+For example, ask “Arrange my selected stickies in three columns” or “Align the rows in the Review frame and fit it around the text.” A preview for a frame looks like this.
+
+```json
+{
+  "boardId": "main",
+  "expectedRevision": 4,
+  "frameId": "shape:review",
+  "mode": "rows",
+  "gap": 48,
+  "padding": 40,
+  "dryRun": true
+}
+```
+
+`board_layout` requires `boardId` and `expectedRevision` even for previews. Use either a `frameId` or 1–500 sibling `shapeIds`. The ID list determines item order for rows, columns and grids. Frame contents use stacking order. `columns` applies only to grids. The default gap is 32 px, increasing to 96 px with connectors. The preview returns the proposed updates and content bounds. Omit `dryRun` to apply the layout in one revision. Existing IDs, text, styles and bindings survive the move.
+
+A clean side panel measures text, including extra height needed for upright labeled boxes and notes. Specify `panelId` if several panels show the same board. Without a panel, the server uses saved dimensions for upright notes, geometric shapes, images, videos and frames. Standalone text, rotated shapes and groups need a panel. Check the returned `measurement` field for `panel` or `saved`.
+
+Include loose arrows and their targets in the layout. Each endpoint needs a unique nearest selected shape within 24 px. Start with straight, unrotated arrows. Layout separates parallel connections, tries other attachment points and curves around intervening cards when needed. When arranging a frame, it includes the new paths in the frame size. You can run layout again on these curves. Fully bound arrows follow their targets through tldraw.
+
+The router checks selected cards. Unselected objects, arrow labels and crossings between different connections can still need manual adjustment. Ambiguous endpoints, partially bound connectors and manually bent loose arrows stop the layout. If no clear line or circular arc fits, increase the gap or bind the endpoints in the editor. Keep sequence diagrams in a frame and move the frame as one item to preserve lifelines.
+
+### Edit or delete saved shapes
+
+Use `board_list` for the saved revision and `board_read` with `compact: true` for IDs and bindings. Both tools below require a board ID and the current saved revision. They work without a panel and reject writes when a connected panel reports unsaved changes on that board. A batch can address 1–500 distinct shapes. A stale revision, invalid change, unknown ID, locked shape or locked ancestor fails the whole batch.
+
+For example, pass the following to `board_edit` with the actual IDs and revision from your board.
+
+```json
+{
+  "boardId": "main",
+  "expectedRevision": 3,
+  "changes": [
+    { "shapeId": "shape:note", "text": "Authentication implemented", "color": "green" },
+    { "shapeId": "shape:box", "w": 260, "h": 100 },
+    { "shapeId": "shape:arrow", "text": "Saved", "dashed": true, "x2": 480, "y2": 220 }
+  ]
+}
+```
+
+- Supply only changed fields. `text` replaces the entire rich-text label with plain text on notes, text, geometric shapes and arrows. Use an empty string to clear a label or delete a standalone text shape with `board_delete`.
+- Use native tldraw `color` and `size` styles on shapes that support them. `size` takes `s`, `m`, `l` or `xl`. Use `w` and `h` on geometric shapes and `dashed` on geometric shapes or arrows. Keep labels short enough to fit. The server does not measure fonts.
+- Supply both coordinates of an unbound arrow start (`x1`, `y1`) or end (`x2`, `y2`) in the parent's coordinate system. Compact reads return arrow-local vectors. Detach a bound endpoint in the editor before redirecting it. Label and style changes preserve bindings.
+- Use `board_move` for position and `frame_update` for frame properties.
+
+To delete an obsolete sticky, pass `{"boardId":"main","expectedRevision":4,"shapeIds":["shape:obsolete"]}` to `board_delete`, using the actual revision returned by the last write. Both tools return the affected `shapeIds` and new `revision`. Deletion also returns removed `bindingIds`.
+
+Deleting an arrow preserves its targets. Deleting a target with a surviving bound arrow requires detaching the arrow first or explicitly including it in the deletion. List a container and every descendant to delete the entire set. Use `frame_remove` to keep the contents. Ungroup first if a deletion would leave fewer than two members in a surviving group. Earlier revisions and stored media remain available.
+
+### Open a side panel
+
+Use `board_open`, then check T3 Code's `preview_status`. If `existingPath` matches a tab you can control in this thread, call `preview_open({tabId, open:true})` without navigating. Otherwise perform both calls below.
+
+1. Call `preview_open({target, reuseExistingTab:false, open:true})` with the returned single-use target. T3 Code may initially show a floating preview.
+2. Call `preview_open({tabId, open:true})` with the tab ID from step 1. Omit the target and URL. This selects the registered tab in the right sidebar on T3 Code Beta 0.1.16. The preview's `visible` flag alone cannot confirm docking.
+
+Leave that tab open. Use `board_list` to identify connected boards and check for pending changes before drawing. The tab receives saved changes over WebSocket. No extra open call is needed after drawing.
+
+The local HTTP and WebSocket service remembers its IPv4 loopback port. A private, single-use launch ticket expires after two minutes. The editor strips it from the address bar and keeps the replacement credential in the tab and in the browser profile, keyed by the random panel path. A restored tab in that profile can resume its last saved board. Copying the clean address to another browser profile does not authorize access.
+
+The service keeps the port, hashed resume credentials and their conversation and panel associations in `~/.t3-whiteboards/run/panel-sessions.sqlite`. Each successful connection renews access for 30 days. A running panel retries after a service restart, keeps unsaved edits in memory and checks for newer saved revisions. Interrupted writes are never replayed. Save before closing the tab or quitting T3 Code. Reopening restores saved data only.
+
+Open from the original chat once after upgrading from the tab-only version, if the session expires, if browser storage is cleared or unavailable, or if the old port was taken. Recovery depends on T3 restoring the same browser profile and address. To revoke all panel sessions, save your work, unload the helper and remove only the panel session database before reloading the helper. Keep the board database and assets in place.
+
+### Organise a board with native frames
+
+Use **F** to draw a frame manually or **⌘ Option G** to frame a selection on macOS. Drag a heading to move the frame with its contents. Save before asking the agent to work on manual edits.
+
+For example, ask to “Wrap my selected sticky notes in a green frame called Implementation plan and focus on it.” The agent can use the selection and revision from `board_list`, pass the selected IDs to `frame_create`, then pass the returned frame ID to `frame_focus`. Use the same `boardId` throughout. Frame tool calls default to the board named by ID `default`. Use IDs to distinguish frames with identical names.
+
+| Task | Arguments |
+| --- | --- |
+| Create an empty frame | Supply `name`, `x`, `y`, `w`, `h` and optionally `color`, `pageId` or `parentFrameId`. |
+| Wrap saved shapes | Supply `name` and 1–500 sibling `shapeIds`. The editor measures them. Padding defaults to 32 pixels. Omit the rectangle and parent arguments. |
+| Draw inside a frame | Pass `frameId` to `board_draw`. All coordinates including arrow endpoints start at the frame's top left. The frame stays the same size. |
+| Move a frame | Pass its ID in `board_move.shapeIds`. Offsets follow the parent axes. Selecting a frame and its children together moves them once. |
+| Focus, update or unwrap | Supply `frameId`. Include the current `expectedRevision` for all writes, including creation. |
+
+Wrapping and focus require a connected side panel with no pending edits or active gestures. When several tabs show the board, pass the specific `panelId` from `board_list`. A reconnect assigns a new panel ID. A focus request waits briefly for a preceding save to arrive. Camera changes stay local to the target tab. Creating an empty frame, listing, updating, drawing and unwrapping work without a browser.
+
+Wrap siblings on the same page or in the same frame. Select a group as a whole to preserve its members. Include bound arrows with their targets. The server rejects crossing bindings, unsafe changes to arrow order and arrows attached directly to a frame being removed. Locked shapes cannot be directly moved or reparented. An unselected locked child travels with its frame.
+
+### Draw in one batch
+
+Use the revision from `board_open` or `board_list` if you already know where to draw. Otherwise, use `board_read` with `compact: true` to locate existing content. Try these `board_draw` arguments on a new board.
+
+```json
+{
+  "boardId": "default",
+  "expectedRevision": 1,
+  "items": [
+    { "type": "text", "x": 0, "y": -64, "text": "Todo app", "size": "xl" },
+    {
+      "type": "sequence", "x": 0, "y": 0, "participants": ["App", "API"],
+      "phases": [
+        { "name": "Load", "messages": [
+          { "from": "App", "to": "API", "text": "GET /tasks" },
+          { "from": "API", "to": "App", "text": "Task list", "reply": true }
+        ] }
+      ]
+    },
+    { "type": "notes", "x": 880, "y": 76, "rows": [["Build the list", "Test loading"]],
+      "colors": ["light-blue", "yellow"] }
+  ]
+}
+```
+
+Supply `pageId` for multi-page boards unless drawing inside a frame. Coordinates are page pixels by default. Boxes take `w` and `h`, arrows end at `x2` and `y2`, and sticky origins are 224 pixels apart unless you override `rowHeight`. Use short labels and distinct participants. A sequence has a 64-pixel header and each phase takes the greater of 224 pixels or 56 pixels per message plus 32 pixels.
+
+The tool saves up to 500 shapes together and returns the revision, page ID and generated shape IDs. A failed batch saves nothing. On conflict, read the latest revision and check placement before retrying. Clean side panels update automatically. Use Reload for the inline editor after safeguarding any pending edits.
+
+## Lifecycle and verification
+
+- The Swift helper observes AppKit's running applications and wake notifications. It checks the live app list at startup and on changes, then sleeps between events.
+- The helper and child share an exclusive file lock in `~/.t3-whiteboards/run/`. The directory is private to the user. The server acknowledges readiness after binding `server.sock` with mode `0600`.
+- On app exit or loss of the helper's control socket, Node stops accepting requests, finishes work already in progress and closes clients. Startup and shutdown each have a five-second deadline.
+- While T3 Code is running, crashes trigger retries starting at 250 ms and doubling up to eight seconds. Thirty seconds of healthy runtime resets the delay. The socket client can reconnect without replaying interrupted writes.
+
+Run `npm test` in a macOS desktop session. The lifecycle tests use a disposable AppKit app. The MCP tests use temporary home directories and real stdio clients to check isolation, stale revisions, asset access, crash recovery and a lost reply after commit. They leave your T3 Code session and LaunchAgents alone.
+
+Run `npm run test:editor` to exercise both the offline sandboxed iframe and the live side panel in Chromium. The side-panel test checks live revisions, refresh, pending edits, stale saves and single-use tickets. The test uses the real server and simulates the host bridge, including a refused save and fullscreen changes. It uses Brave on macOS when installed. Set `CHROMIUM_PATH` to the executable path for another Chromium browser, or install the Playwright browser with `npx playwright-core install chromium`.
+
+See the [build plan](PLAN.md) for the remaining packaging and verification work.

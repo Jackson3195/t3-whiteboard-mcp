@@ -1,0 +1,33 @@
+{
+  "before": {
+    "frame": {
+      "x": 0,
+      "y": 210,
+      "w": 580,
+      "h": 160
+    },
+    "writes": 2
+  },
+  "after": {
+    "frame": {
+      "x": 0,
+      "y": 210,
+      "w": 580,
+      "h": 160
+    },
+    "writes": 1
+  },
+  "operations": {
+    "before": [
+      "frame_create",
+      "board_draw",
+      "frame_focus"
+    ],
+    "after": [
+      "board_update",
+      "frame_focus"
+    ]
+  },
+  "identicalGeometryAndProps": true,
+  "mismatches": []
+}
