@@ -4,7 +4,7 @@ A local whiteboard for each T3 Code conversation. Save board documents through M
 
 **This is a local development prototype for macOS.** Ask T3 Code to “open my whiteboard” to open the tldraw editor in a browser tab in the side panel. Ask for an inline whiteboard to embed the editor in chat. Both views share the same saved revisions. The LaunchAgent runs one shared server while the desktop app is open. Each conversation has its own boards.
 
-Setting up another Mac? Follow the [team installation guide](INSTALL.md) for setup, verification, updates and removal.
+[Latest macOS release](https://github.com/Jackson3195/t3-whiteboard-mcp/releases/latest) · [Install](INSTALL.md) · [Upgrade or roll back](UPGRADE.md)
 
 ## Draw and save
 
