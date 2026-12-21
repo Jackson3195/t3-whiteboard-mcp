@@ -6,6 +6,12 @@ A local whiteboard for each T3 Code conversation. Save board documents through M
 
 [Latest macOS release](https://github.com/Jackson3195/t3-whiteboard-mcp/releases/latest) · [Install](INSTALL.md) · [Upgrade or roll back](UPGRADE.md)
 
+## Releases
+
+Each push to `main` starts [Release macOS ZIP](https://github.com/Jackson3195/t3-whiteboard-mcp/actions/workflows/release.yml). The workflow builds the extracted source ZIP on macOS and runs the installer, server, browser and diagram tests. After they pass, a separate job publishes the tested ZIP and its SHA-256 checksum as a private GitHub Release on the pushed commit. Run the interactive desktop lifecycle tests locally with `npm test`.
+
+Release tags use the package version and workflow run number, for example `v0.13.0-build.1`. Pushing again creates a distinct release even when the app version stays the same. Rerunning a failed workflow retries that build. To recreate the package from a checked-out commit, run `bash .github/scripts/package-macos.sh`. The output goes to `dist/`. A release leaves existing Mac installations untouched until you upgrade.
+
 ## Draw and save
 
 - Open the board title menu to create a named board or switch boards. A forked conversation starts empty.

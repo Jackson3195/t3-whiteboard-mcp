@@ -35,12 +35,13 @@ For a first installation, keep T3 Code open and paste the entire block into Term
   cd "$HOME/Downloads"
   shasum -a 256 -c t3-whiteboard-mcp-macos.zip.sha256
   stage=$(mktemp -d)
+  trap 'rm -rf "$stage"' EXIT
   unzip -q t3-whiteboard-mcp-macos.zip -d "$stage"
   bash "$stage/t3-whiteboard-mcp/scripts/install.sh" install
 )
 ```
 
-Expect a checksum ending in `OK`, `Verified com.t3tools.t3code`, `pong` with a process ID, an installed version and two MCP paths. Stop on an error. Keep `~/Projects/t3-whiteboard-mcp` in place. The per-user LaunchAgent in `~/Library/LaunchAgents` starts the service with T3 Code and stops it when you quit. If you need offline diagram measurement and have neither Chrome nor Brave, run the following.
+Expect a checksum ending in `OK`, `Verified com.t3tools.t3code`, `pong` with a process ID, an installed version and two MCP paths. Setup prints the verification twice as it checks the staged and installed paths. Stop on an error. Keep `~/Projects/t3-whiteboard-mcp` in place. The per-user LaunchAgent in `~/Library/LaunchAgents` starts the service with T3 Code and stops it when you quit. If you need offline diagram measurement and have neither Chrome nor Brave, run the following.
 
 ```sh
 cd "$HOME/Projects/t3-whiteboard-mcp" && ./node_modules/.bin/playwright-core install chromium

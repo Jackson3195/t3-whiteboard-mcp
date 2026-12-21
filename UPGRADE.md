@@ -20,6 +20,7 @@ Run the entire block in Terminal. The installer builds a fresh copy while the cu
   cd "$HOME/Downloads"
   shasum -a 256 -c t3-whiteboard-mcp-macos.zip.sha256
   stage=$(mktemp -d)
+  trap 'rm -rf "$stage"' EXIT
   unzip -q t3-whiteboard-mcp-macos.zip -d "$stage"
   bash "$stage/t3-whiteboard-mcp/scripts/install.sh" upgrade
 )

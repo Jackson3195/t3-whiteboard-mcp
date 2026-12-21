@@ -28,12 +28,14 @@ fi
 mkdir -p "$projects" "$(dirname "$agent")"
 work=$(mktemp -d "$projects/.whiteboard.XXXXXXXX")
 echo "Staging in $work"
+trap 'rm -rf "$work/new"; rmdir "$work"' EXIT
 cp -R "$src" "$work/new"
 (
   cd "$work/new"
   npm ci --include=dev
   npm run setup
 )
+trap - EXIT
 
 # Keep the working installation running until the replacement builds.
 # On failure retain the new files for inspection and restore the old pair.
