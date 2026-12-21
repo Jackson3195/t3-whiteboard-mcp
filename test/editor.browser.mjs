@@ -418,10 +418,13 @@ test('focus switches pages, drag keeps note local, and editing blocks focus and 
   await note.waitFor();
   const n = await note.boundingBox();
   await page.mouse.dblclick(n.x + n.width / 2, n.y + n.height / 2);
-  await page.locator('[contenteditable=true]').first().waitFor();
+  const editing = page.locator('[contenteditable=true]:focus');
+  await editing.waitFor();
   await assert.rejects(focus(), /busy/);
-  await page.keyboard.press('Meta+a');
-  await page.keyboard.type('Updated note');
+  // Replace the selection in a single input event. A delayed double-click
+  // selection can otherwise replace the first word mid-keystroke on CI.
+  await editing.fill('Updated note');
+  assert.equal(await editing.innerText(), 'Updated note');
   await page.keyboard.press('Escape');
   await button('Save').click();
   await page.getByText('· v7').waitFor();
