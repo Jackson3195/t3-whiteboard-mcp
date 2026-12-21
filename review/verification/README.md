@@ -69,3 +69,7 @@ The browser fixtures cover axis-aligned cards and the current tldraw SVG and tex
 - 12.5 checks that Retry stays clear of every unrelated card in both flow directions and that the login step stays first.
 - 12.6 tries the ellipse style on a code block and verifies that it still saves and reloads as a rectangular code block.
 - The server suite checks dry runs, stable existing records, removal, old shape IDs, copied keys, locks, conflicts, drafts during measurement, cross-frame bindings and blocked fits.
+
+## v0.13
+
+Build the editor first. Run `node --test test/v013.test.mjs test/mcp.test.mjs` and `node --test --test-name-pattern=activity test/editor.browser.mjs`. These checks exercise the shipping implementations. They cover readable graph references, preview filters, selection of a keyed card, late join, disconnect, expiry, revision conflicts, draft protection, explicit jump and a 360 px toolbar. The original experimental code is separate from these release checks.

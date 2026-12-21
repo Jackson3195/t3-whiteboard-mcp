@@ -9,6 +9,12 @@ Use the connected whiteboards MCP. For board-only requests keep chat minimal and
 
 Check `board_list` for the intended board, revision and selection. Prefer an explicit destination, then the active board. Pass `boardId` throughout. Resolve ambiguity before writing. Wait for unsaved edits to be saved. Request a smaller selection on `selectionOverflow`. On conflict or a lost reply read the affected content before retrying. Never overwrite from a compact read.
 
+## Live activity and targeted reads
+
+On v0.13+, use `board_read` with `view:"graph"` and a frameId for flow edits. Edges are [from, to, label, arrowId]. When `patchable: false`, use individual shape tools for edits. For filenames, node keys or label snippets use `view:"preview"` with search. Fetch full shapes only as needed.
+
+For longer work on an open board, add a short public `activity` label to the initial current frame or shapeIds read. Or send `board_activity` with boardId, state working, label and shapeIds (1–64) or zone {pageId,x,y,w,h}. Keep private reasoning and secrets out. Update the target when it changes and renew within 30 seconds. Finish with `board_activity` on the same board using state finish on success or clear on cancellation. For quick edits rely on automatic feedback. Leave the camera alone unless asked.
+
 ## Draw once
 
 For new diagrams call `board_diagram` with `boardId`, `expectedRevision`, `frame` (name) and one `diagram` object. Use revision 0 only for a missing board. Add `pageId` on multi-page boards. Omit x and y to append below existing content. If complex shapes need a panel and none is open, use `board_read` and choose a clear x and y.

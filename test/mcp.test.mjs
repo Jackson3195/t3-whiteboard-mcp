@@ -77,7 +77,7 @@ test('isolated stdio sessions, durable snapshots, conditional saves and crash re
   const [left, right] = await Promise.all([connect('first'), connect('second')]);
   const { tools } = await left.listTools();
   assert.deepEqual(tools.map((tool) => tool.name).sort(),
-    ['board_asset_put', 'board_asset_read', 'board_delete', 'board_diagram', 'board_draw', 'board_edit', 'board_history', 'board_layout', 'board_list', 'board_move', 'board_open', 'board_open_inline', 'board_read', 'board_update',
+    ['board_activity', 'board_asset_put', 'board_asset_read', 'board_delete', 'board_diagram', 'board_draw', 'board_edit', 'board_history', 'board_layout', 'board_list', 'board_move', 'board_open', 'board_open_inline', 'board_read', 'board_update',
       'frame_create', 'frame_focus', 'frame_list', 'frame_remove', 'frame_update']);
   assert.equal(tools.find(tool => tool.name === 'board_open')._meta?.ui, undefined);
   assert.equal(tools.find(tool => tool.name === 'board_delete').annotations.destructiveHint, true);

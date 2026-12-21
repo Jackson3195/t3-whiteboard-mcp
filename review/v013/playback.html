@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Presence · v0.13 spike</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,CanvasText);color-scheme:light dark}
+main{max-width:940px;margin:auto}
+nav{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0 12px}
+button{background:transparent;color:inherit;border:1px solid var(--border,#8885);border-radius:7px;font:inherit;font-size:12px;font-weight:550;cursor:pointer;padding:6px 10px}
+button[aria-pressed=true]{background:var(--foreground,CanvasText);color:var(--background,Canvas);border-color:transparent}
+button:hover{border-color:currentColor}
+figure{margin:0}
+.shots{display:grid;grid-template:1fr/1fr;aspect-ratio:940/780;place-items:center;overflow:hidden;border-radius:var(--radius,9px);background:var(--secondary,#8881)}
+img{grid-area:1/1;display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+img[hidden]{display:none}
+figcaption{font-size:13px;min-height:3.5em;padding-top:9px}
+section{border-top:1px solid var(--border,#8885);padding:12px 0 8px}
+h3{font-size:14px;margin:0 0 10px}
+.row{display:grid;grid-template-columns:120px 1fr 62px;align-items:center;gap:10px;margin:6px 0;font-size:13px}
+b{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.track{height:10px;background:var(--secondary,#8883);border-radius:3px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--chart-2,#198575);border-radius:3px}
+.row.alt i{background:var(--chart-4,#9965db)}
+small{display:block;font-size:12px;color:var(--muted-foreground,inherit);margin-top:9px}
+@media(max-width:460px){button{padding:5px 7px}.row{grid-template-columns:105px 1fr 53px}}
+</style></head>
+<body><main>
+<nav aria-label="Recorded editor states">
+<button aria-pressed="true">Planning</button><button>Code edit</button><button>Two agents</button><button>Off-screen</button><button>Updated</button><button>360 px</button><button>Mixed frame</button>
+</nav>
+<figure>
+<div class="shots">
+<img src="evidence/planning.png" alt="Astra marks the affected branch before saving. The board is still at revision 23.">
+<img hidden src="evidence/handoff.png" alt="The same agent moves to the TypeScript block. The previous outline disappears.">
+<img hidden src="evidence/two-agents.png" alt="Two simulated MCP connections mark separate targets in one thread. Names are supplied by the clients.">
+<img hidden src="evidence/offscreen.png" alt="A directional cue offers a manual jump. The camera stays put by default.">
+<img hidden src="evidence/auto-complete.png" alt="A short standalone edit gets a green confirmation for about two seconds.">
+<img hidden src="evidence/sidebar-360.png" alt="The revised controls sit in the header, leaving Undo, Redo and Delete accessible at 360 px.">
+<img hidden src="evidence/mixed-live.png" alt="A new bound arrow curves past the locked sticky and the code block in the same frame.">
+</div><figcaption aria-live="polite">Astra marks the affected branch before saving. The board is still at revision 23.</figcaption>
+</figure>
+<section>
+<h3>How often the browser caught each signal</h3>
+<div class="row alt"><span>During write</span><div class="track"><i style="width:0"></i></div><b>0 / 20</b></div>
+<div class="row"><span>After save</span><div class="track"><i style="width:100%"></i></div><b>20 / 20</b></div>
+<small>Initial spike · 20 quick code edits sampled at animation frames in Chromium. Planning announcements were tested separately.</small>
+</section>
+</main>
+<script>
+const tabs=document.querySelectorAll('nav button'), pictures=document.querySelectorAll('img');
+tabs.forEach((tab,i)=>tab.onclick=()=>{
+  tabs.forEach((button,n)=>button.setAttribute('aria-pressed',String(i===n)));
+  pictures.forEach((picture,n)=>picture.hidden=n!==i);
+  document.querySelector('figcaption').textContent=pictures[i].alt;
+});
+</script></body></html>

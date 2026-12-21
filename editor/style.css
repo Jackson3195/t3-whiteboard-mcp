@@ -47,3 +47,24 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; font: 14px -apple
 .layout input { width: 58px; padding: 5px; border-radius: 5px; background: var(--bg); }
 .layout-options { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 6px; }
 .layout-options button:nth-child(3) { grid-column: 1 / -1; }
+
+.presence-layer { position: absolute; inset: 0; z-index: 320; pointer-events: none; overflow: hidden; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.presence-box { position: absolute; outline: 2px solid var(--ink); border-radius: 9px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.presence-chip {
+  position: absolute; display: flex; align-items: center; gap: 6px; max-width: min(322px, 86%);
+  color: white; background: var(--ink); box-shadow: 0 1px 5px #0002; border-radius: 7px; padding: 5px 9px;
+}
+.presence-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.presence-name { flex: none; max-width: 7ch; }
+.presence-chip button {
+  flex: none; pointer-events: auto; color: white; background: transparent; border: 1px solid #ffffff80;
+  border-radius: 5px; padding: 1px 5px; font: inherit; cursor: pointer;
+}
+.presence-chip button:disabled { cursor: default; opacity: .65; pointer-events: none; }
+.presence-chip i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: white; }
+@media (prefers-reduced-motion: no-preference) {
+  .presence-chip i { animation: activity-pulse 1.4s ease infinite; }
+  .presence-done { animation: activity-fade 2.2s ease forwards; }
+}
+@keyframes activity-pulse { 50% { opacity: .35; } }
+@keyframes activity-fade { 0%, 76% { opacity: 1; } 100% { opacity: 0; } }

@@ -1,0 +1,30 @@
+[
+  {
+    "format": "compact",
+    "trial": 1,
+    "inputBytes": 3650,
+    "readToSubmitMs": 3261,
+    "throughVerifiedSaveMs": 3808
+  },
+  {
+    "format": "semantic",
+    "trial": 2,
+    "inputBytes": 495,
+    "readToSubmitMs": 3511,
+    "throughVerifiedSaveMs": 4055
+  },
+  {
+    "format": "semantic",
+    "trial": 3,
+    "inputBytes": 500,
+    "readToSubmitMs": 3247,
+    "throughVerifiedSaveMs": 3789
+  },
+  {
+    "format": "compact",
+    "trial": 4,
+    "inputBytes": 3648,
+    "readToSubmitMs": 3686,
+    "throughVerifiedSaveMs": 4415
+  }
+]

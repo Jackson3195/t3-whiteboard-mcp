@@ -22,12 +22,28 @@ function remember(key, value) {
 }
 
 export function panelApp() {
+  let supportsActivity = false, listener;
   let socket, ready = false, serial = 0, lastContext;
   const pending = new Map();
   const revisions = new Map();
   const theme = window.matchMedia('(prefers-color-scheme: dark)');
   const key = 'whiteboard:' + location.pathname;
+  function publishContext(resubscribe = false) {
+    if (!ready || !lastContext) return;
+    // Pre-0.13 servers use a strict selection schema. New servers only send
+    // activity frames to a viewer that explicitly negotiated support.
+    const context = supportsActivity ? lastContext : { ...lastContext,
+      selection: lastContext.selection?.map(({ nodeKey, ...rest }) => rest) };
+    const activityV1 = supportsActivity && listener?.boardId === context.boardId;
+    socket.send(JSON.stringify({ context, activityV1, resubscribe }));
+  }
+
   const app = {
+    watchActivity(boardId, callback) {
+      listener = { boardId, callback };
+      publishContext(true);
+      return () => { listener = undefined; };
+    },
     frames: frameCommands(),
     getHostContext: () => ({ theme: theme.matches ? 'dark' : 'light' }),
     getHostCapabilities: () => ({ updateModelContext: {} }),
@@ -35,13 +51,13 @@ export function panelApp() {
     markDirty() {
       if (lastContext && !lastContext.unsaved) {
         lastContext = { ...lastContext, unsaved: true };
-        if (ready) socket.send(JSON.stringify({ context: lastContext }));
+        publishContext();
       }
     },
     async updateModelContext({ structuredContent }) {
       if (lastContext?.boardId !== structuredContent.boardId) remember(key + ':board', structuredContent.boardId);
       lastContext = structuredContent;
-      if (ready) socket.send(JSON.stringify({ context: lastContext }));
+      publishContext();
     },
     callServerTool({ name, arguments: args }) {
       if (!ready) throw new Error('Board disconnected. Reopen from chat if the connection does not return.');
@@ -72,6 +88,7 @@ export function panelApp() {
           if (msg.ready) {
             token = msg.resume;
             remember(key, token);
+            supportsActivity = msg.activityV1 === true;
             ready = true;
             attempts = 0;
             app.onhostcontextchanged?.({ disconnected: false, expired: false });
@@ -79,11 +96,13 @@ export function panelApp() {
               started = true;
               app.ontoolresult({ structuredContent: { boardId: (saved && recall(key + ':board')) || msg.ready } });
             } else {
-              if (lastContext) socket.send(JSON.stringify({ context: lastContext }));
+              publishContext();
               app.callServerTool({ name: 'board_list', arguments: {} }).then(({ structuredContent }) => {
                 for (const board of structuredContent.boards) changed(board);
               }).catch(() => {});
             }
+          } else if (msg.activity) {
+            if (listener?.boardId === msg.boardId) listener.callback(msg.activity);
           } else if (msg.command) {
             const ws = socket;
             const connected = () => ws === socket && ws.readyState === WebSocket.OPEN;
@@ -101,6 +120,7 @@ export function panelApp() {
         };
         socket.onclose = ({ code }) => {
           ready = false;
+          listener?.callback(null);
           for (const request of pending.values()) request.reject(new Error('Disconnected. Check the saved revision before retrying.'));
           pending.clear();
           const expired = code === 4401 || code === 4400;

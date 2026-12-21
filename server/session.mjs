@@ -1,3 +1,4 @@
+import { activityLabel, registerActivity } from './activity.mjs';
 import { registerDiagram } from './diagram.mjs';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
@@ -49,12 +50,16 @@ function registerBoards(server, store, thread, panels) {
     }, async args => {
       try {
         if (shape.expectedRevision || name === 'board_asset_put') requireClean(args.boardId);
-        return response(await operation(args));
+        const result = await operation(args);
+        if (name === 'board_read' && args.activity) activity?.announce(args, result);
+        activity?.updated(name, args, result);
+        return response(result);
       } catch (error) {
         return failure(error, args.boardId ?? 'default');
       }
     });
   }
+  const activity = panels && registerActivity(tool, store, thread, panels.activity, id);
   registerAppResource(server, 'Whiteboard editor', uri, {}, () => ({
     contents: [{
       uri, mimeType: RESOURCE_MIME_TYPE,
@@ -87,8 +92,10 @@ function registerBoards(server, store, thread, panels) {
     if (active?.length) result.panels = active;
     return result;
   });
-  tool('board_read', 'Read a saved snapshot or compact shapes. Filters imply compact. Use scope selection for one synced panel, frameId for descendants, search for label text. Follow nextOffset with offset.', {
+  tool('board_read', 'Read a saved snapshot or compact shapes. Filters imply compact. Use scope selection for one synced panel, frameId for descendants, view graph with frameId for nodes and edges, view preview with search for short matches. Add activity to a current frame or shapeIds read to mark a public task. Follow nextOffset with offset.', {
     boardId: id, revision: z.int().positive().optional(), compact: z.boolean().optional(),
+    view: z.enum(['graph', 'preview']).optional(),
+    ...(panels && { activity: activityLabel.optional() }),
     scope: z.literal('selection').optional(), panelId: id.optional(), frameId: id.optional(), pageId: id.optional(),
     type: id.optional(), search: id.optional(), shapeIds: z.array(id).min(1).max(500).optional(),
     limit: z.int().min(1).max(500).optional(), offset: z.int().nonnegative().optional(),
@@ -136,21 +143,22 @@ function registerBoards(server, store, thread, panels) {
   tool('board_asset_read', 'Read a board asset as base64.', {
     boardId: id, assetId,
   }, (args) => store.readAsset(thread, args));
+  return activity;
 }
 
 // Each socket owns its SDK instance. The private first frame is consumed once
 // and cannot be sent again as an MCP request or used to change the binding.
 export function session(store, panels) {
-  let peer;
+  let peer, activity;
   return {
     async handle(line) {
       if (!peer) {
         if (line === 'ping') return `pong ${process.pid}`;
         const { threadId } = binding.parse(JSON.parse(line));
-        const server = new McpServer({ name: 't3-whiteboards', version: '0.12.0' }, {
-          instructions: 'Use board_list for current revisions and small selections. Wait for pending edits to be saved. Use board_diagram for fitted flowcharts, steps, comparisons or sequences with notes, frameId and patch to extend flows, board_draw for code or manual geometry, board_edit for changes, and filtered board_read for details. Pass the current revision for writes. Never use a compact read as a snapshot.',
+        const server = new McpServer({ name: 't3-whiteboards', version: '0.13.0' }, {
+          instructions: 'Use board_list for current revisions and small selections. Wait for pending edits to be saved. Use board_diagram for fitted flowcharts, steps, comparisons or sequences with notes, frameId and patch to extend flows, board_draw for code or manual geometry, board_edit for changes, and filtered board_read for details. For longer work declare a short public activity on board_read or board_activity, then finish or clear it. Pass the current revision for writes. Never use a compact read as a snapshot.',
         });
-        registerBoards(server, store, threadId, panels);
+        activity = registerBoards(server, store, threadId, panels);
         const [client, transport] = InMemoryTransport.createLinkedPair();
         await server.connect(transport);
         peer = client;
@@ -182,6 +190,6 @@ export function session(store, panels) {
         peer.onmessage = undefined;
       }
     },
-    close: () => peer?.close(),
+    close: () => { activity?.close(); return peer?.close(); },
   };
 }

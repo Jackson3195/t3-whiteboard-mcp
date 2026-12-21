@@ -1,10 +1,11 @@
+import { Presence } from './Presence.jsx';
 import { addCode } from './code.jsx';
 import { selectionContext } from '../shared/selection.mjs';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Tldraw, getSnapshot, react } from 'tldraw';
 import { getAssetUrls } from '@tldraw/assets/selfHosted.js';
-import { CodeXml, ArrowDownToLine, ArrowDown, ArrowRight, Columns3, LayoutGrid, Rows3, TableRowsSplit, Check, ChevronDown, Copy, Expand, History, Minimize, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Eye, EyeOff, CodeXml, ArrowDownToLine, ArrowDown, ArrowRight, Columns3, LayoutGrid, Rows3, TableRowsSplit, Check, ChevronDown, Copy, Expand, History, Minimize, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { shapeUtils } from './frames.js';
 import { arrangeSelection } from './layout.js';
 import { app, inPanel, boardAssets, call, exportImage, saveDocument, unpack } from './bridge.js';
@@ -27,6 +28,7 @@ function Icon({ title, children, ...props }) {
 function Workspace({ initial }) {
   const [context, setContext] = useState(app.getHostContext() ?? {});
   const [board, setBoard] = useState();
+  const [showActivity, setShowActivity] = useState(true);
   const [editor, setEditor] = useState();
   const [dirty, setDirty] = useState(false);
   const [newer, setNewer] = useState(false);
@@ -257,6 +259,8 @@ function Workspace({ initial }) {
       <span role="status" className={dirty ? 'pending' : ''}>{status} {board && <small>· v{board.revision}</small>}</span>
       {newer && <button disabled={busy} onClick={() => dirty ? setPanel('discard') : reload()}>New version · Reload</button>}
       <div className="actions">
+        {inPanel && <Icon title={showActivity ? 'Hide activity' : 'Show activity'}
+          onClick={() => setShowActivity(value => !value)}>{showActivity ? <Eye/> : <EyeOff/>}</Icon>}
         <Icon title="Insert code block" disabled={!editor || busy} onClick={() => addCode(editor)}><CodeXml/></Icon>
         <Icon title="Reload" disabled={busy} onClick={() => dirty ? setPanel('discard') : reload()}><RefreshCw/></Icon>
         <Icon title="Revision history" disabled={!board || busy} onClick={() => run(() => menu('history'))}><History/></Icon>
@@ -274,6 +278,8 @@ function Workspace({ initial }) {
       {board && <Tldraw key={board.key} shapeUtils={shapeUtils} licenseKey={TLDRAW_KEY || undefined} assetUrls={assetUrls} maxAssetSize={150 * 1024}
         components={components} assets={assets} snapshot={board.snapshot.store ? board.snapshot : undefined}
         onMount={mount} />}
+      {inPanel && editor && board && <Presence key={'presence-' + board.key} app={app} editor={editor}
+        board={board} visible={showActivity} blocked={dirty || busy || newer} onError={setError}/>}
       {selection.length > 0 && !panel && <div className="selection">
         <span>{selection.length} selected</span>
         {(selectedFrame || selection.length > 1) &&

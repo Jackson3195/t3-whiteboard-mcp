@@ -1,0 +1,39 @@
+{
+  "before": {
+    "saveMs": {
+      "n": 20,
+      "median": 1.21,
+      "p95": 1.41
+    },
+    "renderMs": {
+      "n": 20,
+      "median": 16.63,
+      "p95": 19.38
+    },
+    "workingFramesObservedIn": 0,
+    "doneObservedIn": 0,
+    "selectionStatus": "Session expired · v23",
+    "keyedSelectionConnected": false
+  },
+  "after": {
+    "saveMs": {
+      "n": 20,
+      "median": 1.16,
+      "p95": 1.39
+    },
+    "renderMs": {
+      "n": 20,
+      "median": 16.72,
+      "p95": 19.99
+    },
+    "workingFramesObservedIn": 0,
+    "doneObservedIn": 20,
+    "completionExpiryMs": 2360.76,
+    "intentObservedMs": 6.76,
+    "pngIdentical": true,
+    "selectionStatus": "Saved · v23",
+    "keyedSelectionConnected": true,
+    "isolation": "same thread + board only",
+    "draft": "unchanged, write refused"
+  }
+}

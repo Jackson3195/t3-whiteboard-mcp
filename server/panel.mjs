@@ -1,3 +1,4 @@
+import { activityHub } from './activity.mjs';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ const context = z.strictObject({
   selectionCount: z.int().nonnegative().optional(), selectionOverflow: z.boolean().optional(),
   selection: z.array(z.strictObject({
     id: z.string().max(256), type: z.string().max(128).optional(), text: z.string().max(120).optional(),
-    color: z.string().max(128).optional(), parentId: z.string().max(256).optional(), frame: z.string().max(120).optional(),
+    nodeKey: z.string().max(80).optional(), color: z.string().max(128).optional(), parentId: z.string().max(256).optional(), frame: z.string().max(120).optional(),
   })).max(10).optional(),
 });
 const request = z.strictObject({
@@ -33,6 +34,7 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
   }
   const sessions = panelSessions(directory);
   const clients = new Map();
+  const activity = activityHub(clients);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
   const server = createServer((req, res) => {
     if (!hosts.has(req.headers.host) || req.method !== 'GET' || !/^\/board\/[a-f0-9]{24}$/.test(req.url)) {
@@ -85,7 +87,7 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
       const send = value => {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value));
       };
-      send({ ready: entry.boardId, resume: entry.resume });
+      send({ ready: entry.boardId, resume: entry.resume, activityV1: true });
       ws.on('message', (raw) => {
         let msg;
         try {
@@ -110,7 +112,10 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
               client.context.selectionOverflow = true;
               delete client.context.selection;
             }
+            const joined = !client.activity || client.boardId !== client.context.boardId || msg.resubscribe === true;
             client.boardId = client.context.boardId;
+            client.activity = msg.activityV1 === true;
+            if (joined && client.activity) activity.replay(ws, client);
             return;
           }
         } catch { return ws.close(4400, 'Invalid panel message'); }
@@ -158,6 +163,7 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
     }
   };
   return {
+    activity,
     open(thread, boardId) {
       const active = [...clients.values()].findLast(c => c.ticket.thread === thread && c.boardId === boardId);
       return {
@@ -192,6 +198,7 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
     },
     close() {
       closing = true;
+      activity.close();
       for (const client of clients.values()) cancelCommands(client);
       clearInterval(cleanup);
       sessions.close();

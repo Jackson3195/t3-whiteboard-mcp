@@ -22,7 +22,9 @@ export function selectionContext(ids, getShape) {
     if (!shape) return { id };
     let parent = getShape(shape.parentId);
     while (parent?.type === 'group') parent = getShape(parent.parentId);
-    return { id, type: codeOptions(shape) ? 'code' : shape.type, nodeKey: shape.meta?.whiteboardNode, text: (shape.props.name || label(shape)).slice(0, 120) || undefined,
+    const key = shape.meta?.whiteboardNode;
+    return { id, type: codeOptions(shape) ? 'code' : shape.type, nodeKey: typeof key === 'string' && key.length <= 80 ? key : undefined,
+      text: (shape.props.name || label(shape)).slice(0, 120) || undefined,
       color: shape.props.color, parentId: shape.parentId,
       frame: parent?.type === 'frame' ? parent.props.name.slice(0, 120) : undefined };
   }) : undefined;

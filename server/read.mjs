@@ -1,3 +1,4 @@
+import { readGraph } from './graph.mjs';
 import { codeOptions } from '../shared/code.mjs';
 import { indexDocument } from './document.mjs';
 import { problem } from './errors.mjs';
@@ -26,8 +27,40 @@ function compactShape(r) {
     start: props.start, end: props.end, bend: props.bend || undefined, text: label(r) || undefined };
 }
 
+function matchPreview(shape, query) {
+  const code = codeOptions(shape);
+  const fields = { name: shape.props.name, filename: code?.filename, nodeKey: shape.meta?.whiteboardNode };
+  for (const field of ['name', 'filename', 'nodeKey', 'text']) {
+    const value = field === 'text' ? label(shape) : fields[field];
+    if (typeof value !== 'string') continue;
+    const folded = value.toLowerCase();
+    let at = folded.indexOf(query);
+    if (at < 0) continue;
+    // A lowercase mapping such as İ → i + combining dot changes UTF-16 offsets.
+    if (folded.length !== value.length) {
+      let offset = 0, source = 0;
+      for (const char of value) {
+        offset += char.toLowerCase().length;
+        if (offset > at) break;
+        source += char.length;
+      }
+      at = source;
+    }
+    const start = Math.max(0, at - 20);
+    return { id: shape.id, parentId: shape.parentId, type: code ? 'code' : shape.type,
+      field, preview: value.slice(start, start + 72) };
+  }
+}
+
 export function readBoard(store, thread, panels, args) {
   const { boardId, revision, compact, scope, panelId, frameId, pageId, type, search, shapeIds, offset = 0 } = args;
+  if (args.view === 'graph') {
+    if (!frameId || scope || panelId || pageId || type || search || shapeIds || args.limit ||
+        args.offset !== undefined || compact === false) throw new Error('Use view graph with a frameId and no other filters.');
+    return readGraph(store.read(thread, boardId, revision), frameId);
+  }
+  const previews = args.view === 'preview';
+  if (previews && !search) throw new Error('Use view preview with a search term.');
   if (panelId && !scope) throw new Error('panelId requires selection scope.');
   if (scope && (revision || shapeIds)) throw new Error('Selection requires the current revision and no shapeIds.');
   const filtered = !!(scope || shapeIds || frameId || pageId || type || search || args.limit || args.offset !== undefined);
@@ -42,6 +75,9 @@ export function readBoard(store, thread, panels, args) {
   if (filtered) {
     const ids = scope ? selected(panels, thread, boardId, board.revision, panelId) : shapeIds;
     const doc = Object.keys(snapshot).length ? indexDocument(snapshot) : undefined;
+    if (args.activity && shapeIds?.some(id => doc?.records[id]?.typeName !== 'shape')) {
+      throw new Error('Unknown activity target on this board.');
+    }
     if (pageId && !pages.length) throw new Error('Unknown pageId.');
     if (frameId) {
       if (!doc) throw new Error('Unknown frameId.');
@@ -49,15 +85,21 @@ export function readBoard(store, thread, panels, args) {
     }
     const wanted = ids && new Set(ids);
     const query = search?.toLowerCase();
+    const matches = new Map();
     rows = rows.filter(r => {
       if (wanted && !wanted.has(r.id)) return false;
       if (pageId && doc.locations.get(r.id).pageId !== pageId) return false;
       if (type && type !== (codeOptions(r) ? 'code' : r.type)) return false;
-      if (query && !(r.props.name || label(r)).toLowerCase().includes(query)) return false;
+      if (query && !previews && !(r.props.name || label(r)).toLowerCase().includes(query)) return false;
       if (frameId) {
         let parent = r.parentId;
         while (parent !== frameId && doc.locations.has(parent)) parent = doc.records[parent].parentId;
         if (parent !== frameId) return false;
+      }
+      if (previews) {
+        const hit = matchPreview(r, query);
+        if (!hit) return false;
+        matches.set(r.id, hit);
       }
       return true;
     });
@@ -65,6 +107,7 @@ export function readBoard(store, thread, panels, args) {
     const end = offset + (args.limit ?? 500);
     if (end < rows.length) info.nextOffset = end;
     rows = rows.slice(offset, end);
+    if (previews) return { ...info, hits: rows.map(r => matches.get(r.id)) };
   }
   const included = new Set(rows.map(r => r.id));
   const bindings = records.filter(r => r.typeName === 'binding' &&

@@ -95,6 +95,7 @@ Ask the agent to open the board with ID `main` and name `Sketch`. Opening the sa
 | `board_open` | Prepare a side-panel tab. Supply an optional `boardId` and initial `name`. The default ID is `default`. |
 | `board_open_inline` | Open the same editor in chat on hosts supporting MCP Apps. |
 | `board_list` | List IDs, names, current revisions and any connected side panels in this conversation. |
+| `board_activity` | Show, finish or clear a temporary agent highlight in live sidebars for this conversation and board. |
 | `board_read` | Read the latest snapshot by `boardId`, or pass a specific `revision`. Use `compact: true` for IDs, positions and labels. |
 | `board_diagram` | Fit flowcharts, steps, comparisons or a sequence with aligned notes inside a new frame or patch an existing flow in one revision. |
 | `board_draw` | Append editable text, boxes, arrows, sticky grids and sequence diagrams in one revision. |
@@ -117,6 +118,28 @@ Writes commit before the server returns a new revision. After a conflict or lost
 The first open or save creates `~/.t3-whiteboards/boards.sqlite`. It keeps the current document and full revisions, including the last saved revision of existing Phase 2 boards. Binary files live separately under `~/.t3-whiteboards/assets/`, scoped to the thread and board. Snapshots are limited to 4 MiB of JSON and each asset to 3 MiB before base64 encoding. Node 22 may print an experimental SQLite warning to stderr.
 
 The installed desktop host accepts a 5 MiB app and 256 KiB messages from the iframe. The editor compresses larger documents, limits individual imports to 150 KiB, and reduces PNG resolution if needed. A save that still exceeds the message limit stays pending. The direct MCP storage limits above are larger.
+
+### Agent Presence and focused reads in v0.13
+
+Save and reload existing whiteboard tabs once to load the updated viewer. A colored outline shows which part of the current page an agent is working on. Use **Hide activity** in the header to hide all markers. When a target is off screen, **Jump to agent** moves the camera if the board is saved and idle. The camera otherwise stays under your control. The inline viewer has no live activity channel.
+
+For a multi-step task, announce the target with the first `board_read`. For example, read a complete flow with a short public label.
+
+```json
+{"boardId":"default","frameId":"shape:loginFrame","view":"graph","activity":"Adding a retry branch"}
+```
+
+- `view: "graph"` requires a frame ID and excludes other filters and pagination. For flat flows it returns `nodes` keyed by a unique saved key or fallback shape ID, and `edges` as `[from, to, label, arrowId]`. Parallel arrows retain distinct IDs. Optional `locked` and `annotations` identify locked elements and non-flow children. Frames containing code blocks, notes or text return `patchable: false`. Inspect these frames with graph reads and use individual shape tools for edits. For unbound edges, nested frames or unsupported shapes, omit `view` to inspect the underlying geometry. Always use the saved revision when patching.
+- For search use `{"boardId":"default","view":"preview","search":"auth.ts","limit":10}`. Each hit includes an ID, parent, type, matched field and up to 72 characters. Search matches frame names, filenames, node keys and labels or source text without regard to case. Use `nextOffset` with `offset` for additional hits and `shapeIds` on a normal read for full content. Omitting `view` preserves the previous read format.
+- `activity` on a read needs a current frame or up to 64 shape IDs. Only share a brief user-facing task description. Keep private reasoning, source and credentials out of labels. For a known area without a read, send `board_activity` with `state: "working"`, `label` and either `shapeIds` (including a frame ID) or a page rectangle.
+
+```json
+{"boardId":"default","state":"working","label":"Laying out payment checks","zone":{"pageId":"page:page","x":500,"y":80,"w":600,"h":400}}
+```
+
+Send `{"boardId":"default","state":"finish"}` on success or `state: "clear"` on cancellation to `board_activity` from the same MCP connection. A declaration survives writes and retries. Renew before 30 seconds for longer tasks. The newest task per connection and board replaces the previous target. Each connection can hold eight active boards and the viewer displays the four most recent markers on its page. The optional agent name is a display label. Independent MCP sessions on the same thread can mark different targets. Other threads cannot subscribe. A fresh tab can receive unexpired work. Disconnecting the agent or restarting the server clears its declarations.
+
+Standalone draws, diagram changes, edits, moves, layouts and frame creates or updates can briefly show **Updated** after a save when a target frame or up to 64 IDs are available. No highlight is saved in the document, added to Undo or included in PNG exports. Activity cannot bypass draft or revision checks.
 
 ### Edit an existing flow in v0.12
 
