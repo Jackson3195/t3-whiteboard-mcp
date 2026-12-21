@@ -924,3 +924,116 @@ test('activity leaves the camera alone until Jump and keeps narrow undo controls
   assert.equal(await button('Save').isDisabled(),true);
   assert.deepEqual(errors,[]);
 });
+
+test('frame spacing clears zoomed-out titles and can be undone without changing the saved page', async t => {
+  const { page, call, button, errors } = await openPanel(t);
+  const boardId = 'default';
+  const create = (revision, name, x, y) => call('frame_create', {
+    boardId, expectedRevision: revision, name, x, y, w: 3000, h: 1900,
+  });
+  const a = await create(1, 'Extension', 12, 0);
+  const b = await create(2, 'Versioned payloads', 0, 1910);
+  await page.getByText('· v3').waitFor();
+  await page.mouse.click(340, 400);
+  await page.keyboard.press('Meta+a');
+  await button('Layout').waitFor();
+  const top = page.locator('[data-shape-id="'+a.frameId+'"] .tl-frame__body').first();
+  const title = page.locator('.tl-frame-heading-hit-area').filter({hasText:'Versioned payloads'}).first();
+  const clearance = async () => {
+    const upper = await top.boundingBox();
+    return (await title.boundingBox()).y - upper.y - upper.height;
+  };
+  const initial = await clearance();
+  assert(initial < 0, 'Fixture must reproduce a title crossing the preceding frame');
+  await button('Layout').click();
+  await button('Space frames vertically').click();
+  await page.getByText('Unsaved', {exact:false}).first().waitFor();
+  assert(await clearance() > 5, 'The title needs visible clearance at overview zoom');
+  assert.equal((await call('board_read',{boardId})).revision,3);
+  await page.keyboard.press('Meta+z');
+  await page.getByTestId('quick-actions.redo').waitFor();
+  assert(Math.abs(await clearance() - initial) < 1);
+  await page.getByTestId('quick-actions.redo').click();
+  await button('Save').click();
+  await page.getByText('· v4').waitFor();
+  const saved = (await call('board_read', { boardId })).snapshot.store;
+  assert.equal(saved[b.frameId].y, 2060);
+  assert.equal(saved[b.frameId].x, 0);
+  await page.reload();
+  await title.waitFor();
+  assert(await clearance() > 5, 'Saved clearance survives reload');
+  assert.deepEqual(errors,[]);
+});
+
+test('v0.14 targets a read automatically, reports visibility and preserves explicit activity', async t => {
+  const { page, call, button, errors } = await openPanel(t);
+  const boardId = 'default';
+  const {frameId,shapeIds} = await call('board_draw', {boardId, expectedRevision:1,
+    frame:{name:'Review',w:500,h:220}, items:[{type:'box',x:40,y:40,w:400,h:100,text:'Check'}]});
+  await page.getByText('· v2').waitFor();
+  await page.reload();
+  await page.getByText('· v2').waitFor();
+  const status = async visible => {
+    for (let i=0; i<80; i++) {
+      const p = (await call('board_list')).panels?.[0];
+      if (p?.activitySubscribed && p.activityVisible === visible && !p.outdated && p.editorBuild) return;
+      await page.waitForTimeout(30);
+    }
+    assert.fail('Missing viewer subscription or visibility');
+  };
+  await status(true);
+  const chip = page.locator('.presence-chip');
+  await call('board_read',{boardId,frameId,revision:2});
+  assert.equal(await chip.count(),0);
+  await call('board_read',{boardId,frameId});
+  await page.getByText('Reviewing section').waitFor();
+  await button('Hide activity').click();
+  await status(false);
+  await chip.waitFor({state:'detached'});
+  const task = {boardId,state:'working',label:'Checking details',shapeIds};
+  assert.equal((await call('board_activity',task)).sent,1);
+  await button('Show activity').click();
+  await status(true);
+  await call('board_read',{boardId,frameId});
+  await page.getByText('Checking details').waitFor();
+  await call('board_activity',{boardId,state:'clear'});
+  await chip.waitFor({state:'detached'});
+  await call('board_read',{boardId,shapeIds});
+  await page.getByText('Reviewing section').waitFor();
+  await call('board_edit',{boardId,expectedRevision:2,changes:[{shapeId:shapeIds[0],text:'Done'}]});
+  await page.getByText('Updated',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+});
+
+test('a different editor build offers tab reload and keeps it disabled during a draft', async t => {
+  const { page, call, button, errors } = await openPanel(t);
+  await page.addInitScript(() => {
+    if (sessionStorage.testedOldBuild) return;
+    sessionStorage.testedOldBuild = '1';
+    const observer = new MutationObserver(() => {
+      if (!document.documentElement) return;
+      document.documentElement.dataset.build = '0000000000000000';
+      observer.disconnect();
+    });
+    observer.observe(document, {childList:true});
+  });
+  await page.reload();
+  await page.locator('.tl-canvas').first().waitFor();
+  const reload = button('Reload tab');
+  await reload.waitFor();
+  await page.mouse.click(180,320);
+  await page.keyboard.press('r');
+  await page.mouse.move(130,240);
+  await page.mouse.down();
+  await page.mouse.move(310,350,{steps:10});
+  await page.mouse.up();
+  await page.getByText(/Save your work first/).waitFor();
+  assert(await reload.isDisabled());
+  assert((await call('board_list')).panels[0].outdated);
+  await button('Save').click();
+  await page.getByText('· v2').waitFor();
+  await reload.click();
+  await page.getByText('· v2').waitFor();
+  await reload.waitFor({state:'detached'});
+  assert.deepEqual(errors,[]);
+});

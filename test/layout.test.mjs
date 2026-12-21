@@ -195,3 +195,44 @@ test('steep branches use the open gap between layers and remain routable', async
   await change('board_layout', args);
   assert.deepEqual(read().snapshot.store, saved);
 });
+
+test('space-frames preserves columns, manually larger gaps and child coordinates', async t => {
+  const { change, read, edit } = await fixture(t);
+  const add = async (x,y) => (await change('frame_create', { name:'Code', x,y,w:300,h:200 })).frameId;
+  const a = await add(12,0), b = await add(0,210), c = await add(10,420);
+  const side = await add(320,210), far = await add(0,1400);
+  await change('board_draw',{ frameId:b, items:[box(20,30)] });
+  const previous = read();
+  const args = { shapeIds:[c,b,side,far,a], mode:'space-frames' };
+  const dry = await change('board_layout',{...args,dryRun:true});
+  assert.deepEqual(dry.updates, [{id:b,type:'frame',y:360},{id:c,type:'frame',y:720}]);
+  assert.deepEqual(read(),previous);
+  const result = await change('board_layout',args);
+  assert.equal(result.revision,previous.revision+1);
+  const expected = previous.snapshot.store;
+  expected[b].y = 360;
+  expected[c].y = 720;
+  assert.deepEqual(read().snapshot.store,expected);
+  assert((await change('board_layout',args)).unchanged);
+  edit(records => {records[c].isLocked = true;});
+  const locked = read();
+  await assert.rejects(change('board_layout',{...args,gap:220}),/locked/i);
+  assert.deepEqual(read(),locked);
+});
+
+test('default vertical spacing reserves title room without changing horizontal or explicit gaps', async t => {
+  const { change, read } = await fixture(t);
+  const shapeIds = [];
+  for (let i=0; i<4; i++) shapeIds.push((await change('frame_create',{ name:'Page',w:300,h:200 })).frameId);
+  const coordinates = () => shapeIds.map(id => {
+    const {x,y}=read().snapshot.store[id];
+    return [x,y];
+  });
+  assert.deepEqual(coordinates(),[[0,0],[0,360],[0,720],[0,1080]]);
+  await change('board_layout',{shapeIds,mode:'grid',columns:2});
+  assert.deepEqual(coordinates(),[[0,0],[332,0],[0,360],[332,360]]);
+  await change('board_layout',{shapeIds,mode:'column',gap:12});
+  assert.deepEqual(coordinates(),[[0,0],[0,212],[0,424],[0,636]]);
+  await change('board_layout',{shapeIds,mode:'column'});
+  assert.deepEqual(coordinates(),[[0,0],[0,360],[0,720],[0,1080]]);
+});

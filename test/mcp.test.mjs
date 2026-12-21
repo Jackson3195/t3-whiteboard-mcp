@@ -160,7 +160,7 @@ test('isolated stdio sessions, durable snapshots, conditional saves and crash re
   const source = { boardId: 'frame-template' };
   await call(left, 'board_open', source);
   const create = expectedRevision => call(left, 'frame_create', {
-    ...source, expectedRevision, x: 10, y: 15, w: 100, h: 100, name: 'Example',
+    ...source, expectedRevision, allowOverlap: true, x: 10, y: 15, w: 100, h: 100, name: 'Example',
   });
   const { frameId: a } = await create(1);
   const { frameId: b } = await create(2);

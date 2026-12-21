@@ -7,6 +7,9 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; font: 14px -apple
 .whiteboard[data-theme=dark] {
   --bg: #202124; --fg: #f0f1f3; --muted: #b6bcc8; --line: #43454a; --hover: #34363c; --accent: #466fe5;
 }
+.upgrade { display: flex; gap: 12px; align-items: center; justify-content: center; font-size: 13px; padding: 6px; background: var(--hover); }
+.upgrade button { white-space: nowrap; border: 0; background: var(--accent); color: white; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.upgrade button:disabled { opacity: .55; cursor: default; }
 .bar, .actions, .selection, .row, .panel form, .notice { display: flex; align-items: center; }
 .bar { flex-wrap: wrap; gap: 5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .actions { margin-left: auto; gap: 2px; }

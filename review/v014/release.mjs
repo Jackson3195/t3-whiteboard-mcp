@@ -1,0 +1,72 @@
+// Pass the path to an extracted, built release to avoid rebuilding the live editor.
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+const dir = resolve(process.argv[2] ?? '.')
+const { lab } = await import(pathToFileURL(resolve(dir,'review/v010/lab.mjs')))
+import assert from 'node:assert/strict'
+await lab(async open=>{
+  const {page,paint,call,read} = await open('real')
+  const act=(tool,args)=>call(tool,{expectedRevision:read().revision,...args})
+  const {frameId} = await act('board_draw',{frame:{name:'Compose',w:480,h:200},
+    items:[{type:'box',text:'Message',x:40,y:40,w:340,h:100}]})
+  const below = await act('board_diagram',{frame:'Validate',relative:{anchor:frameId,side:'below'},diagram:{steps:['Check','Display']}})
+  assert.equal(below.bounds.y,360)
+  const side = await act('frame_create',{name:'Notes',w:300,h:200,relative:{anchor:frameId,side:'rightOf'}})
+  const saved=read()
+  const fit={frameId,reflow:true,items:[{type:'notes',x:40,y:210,rows:[['Verify']]},{type:'box',x:280,y:230,w:400,h:150,text:'New'}]}
+  await assert.rejects(act('board_draw',fit),/frame-overlap/)
+  assert.deepEqual(read(),saved)
+  await act('board_move',{shapeIds:[side.frameId],dx:600,dy:0})
+  const before=read()
+  const preview=await act('board_draw',{...fit,dryRun:true})
+  assert.deepEqual(read(),before)
+  const result=await act('board_draw',fit)
+  assert.deepEqual(preview.moves,result.moves)
+  assert.deepEqual(result.frameBounds,{x:0,y:0,w:720,h:450})
+  assert.deepEqual(result.moves,[{id:below.frameId,from:360,to:610}])
+  assert.deepEqual(read().snapshot.store[side.frameId],before.snapshot.store[side.frameId])
+  await paint()
+  await page.reload()
+  await page.locator('.tl-canvas').first().waitFor()
+  await paint()
+  const rect=async id=>page.locator('.tl-shape[data-shape-id="'+id+'"]').first().boundingBox()
+  const outer=await rect(frameId)
+  for(const id of result.shapeIds){
+    const child=await rect(id)
+    assert(child.x>=outer.x && child.y>=outer.y && child.y+child.height<outer.y+outer.height && child.x+child.width<outer.x+outer.width)
+  }
+  console.log('PASS measured growth, overlap refusal, opt-in reflow and children inside the frame after reload')
+  await act('board_draw',{items:[{type:'text',x:1850,y:0,text:'Legend'},{type:'arrow',x:2200,y:20,x2:2350,y2:20}]})
+  await paint()
+  const attempt=x=>act('board_draw',{frame:{name:'Try',x,y:0,w:260,h:180},items:[{type:'box',x:20,y:25,w:220,h:110,text:'Test'}]})
+  await assert.rejects(attempt(1850),/obstructed/)
+  await assert.rejects(attempt(2150),/obstructed/)
+  await attempt(2450)
+  await paint()
+  console.log('PASS page text and horizontal arrow guard, distant destination allowed')
+  const flow = await act('board_diagram', {frame:'Checkout', diagram:{
+    nodes:{start:'Start',pay:'Pay'}, edges:[['start','pay']],direction:'down',
+  }})
+  const next = await act('frame_create',{name:'Next',relative:{anchor:flow.frameId,side:'below'},w:380,h:180})
+  const request={frameId:flow.frameId,patch:{addNodes:{receipt:'Receipt'},addEdges:[['pay','receipt']]}}
+  const snapshot=read()
+  await assert.rejects(act('board_diagram',request),/frame-overlap|frame-gap/)
+  const plan=await act('board_diagram',{...request,dryRun:true,reflow:true})
+  assert.deepEqual(read(),snapshot)
+  assert.equal(plan.moves[0].id,next.frameId)
+  const patch=await act('board_diagram',{...request,reflow:true})
+  assert.deepEqual(plan.moves,patch.moves)
+  await paint()
+  assert.equal(read().snapshot.store[next.frameId].y,patch.bounds.y+patch.bounds.h+160)
+  console.log('PASS patch reflows the next frame, with no partial save when blocked')
+  await call('frame_focus',{frameId})
+  const orig=read()
+  await call('board_read',{frameId})
+  await page.getByText('Reviewing section').waitFor()
+  const then=Date.now()
+  await page.getByText('Reviewing section').waitFor({state:'detached',timeout:14500})
+  const elapsed=Date.now()-then
+  assert(elapsed>=11000 && elapsed<=14500)
+  assert.deepEqual(read(),orig)
+  console.log('PASS transient marker lifetime in ms',elapsed)
+},1000)

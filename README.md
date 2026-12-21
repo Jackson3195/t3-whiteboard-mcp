@@ -101,7 +101,7 @@ Ask the agent to open the board with ID `main` and name `Sketch`. Opening the sa
 | `board_open` | Prepare a side-panel tab. Supply an optional `boardId` and initial `name`. The default ID is `default`. |
 | `board_open_inline` | Open the same editor in chat on hosts supporting MCP Apps. |
 | `board_list` | List IDs, names, current revisions and any connected side panels in this conversation. |
-| `board_activity` | Show, finish or clear a temporary agent highlight in live sidebars for this conversation and board. |
+| `board_activity` | Show, finish or clear a temporary agent highlight in connected tabs for this conversation and board. |
 | `board_read` | Read the latest snapshot by `boardId`, or pass a specific `revision`. Use `compact: true` for IDs, positions and labels. |
 | `board_diagram` | Fit flowcharts, steps, comparisons or a sequence with aligned notes inside a new frame or patch an existing flow in one revision. |
 | `board_draw` | Append editable text, boxes, arrows, sticky grids and sequence diagrams in one revision. |
@@ -125,7 +125,31 @@ The first open or save creates `~/.t3-whiteboards/boards.sqlite`. It keeps the c
 
 The installed desktop host accepts a 5 MiB app and 256 KiB messages from the iframe. The editor compresses larger documents, limits individual imports to 150 KiB, and reduces PNG resolution if needed. A save that still exceeds the message limit stays pending. The direct MCP storage limits above are larger.
 
-### Agent Presence and focused reads in v0.13
+### Vertical frame spacing in v0.14
+
+For new frames, omit both `x` and `y` in `board_diagram`, the `frame` object of `board_draw`, or a page-level `frame_create` call. The frame starts 160 canvas pixels below existing page content. This leaves space for the title when zoomed out. Explicit coordinates and layout gaps still take precedence.
+
+To fix an existing stack, select the frame headings and choose **Layout → Space frames vertically**. This moves lower frames down only where their horizontal spans overlap. It keeps left edges, sizes, contents and larger gaps intact. Include all frames in the affected stack. Unselected frames stay put. Undo with ⌘Z or click Save.
+
+For MCP, use `board_layout` with `mode: "space-frames"`, the current revision, board ID and at least two unrotated page frame IDs in `shapeIds`. Preview with `dryRun: true`. An explicit `gap` sets the minimum. Applying it again to a spaced stack leaves the revision unchanged.
+
+### Placement, fitting and reflow
+
+For a new diagram or page frame, use `relative` on `board_diagram` or `frame_create`, or inside `board_draw.frame`. Give the anchor frame ID and one of `above`, `below`, `leftOf` or `rightOf`. The new frame uses the anchor's page, aligns its left or top edge and leaves 160 vertical or 80 horizontal units. Leave out both coordinates. Occupied destinations are refused.
+
+```json
+{"boardId":"default","expectedRevision":8,"frame":"Validate","relative":{"anchor":"shape:compose","side":"below"},"diagram":{"steps":["Check fields","Save"]}}
+```
+
+- Use `board_draw` with `fit:true` to measure additions, check for existing children in the way, and grow the frame to the right and down with 40 units of padding. Fit blocks saves on preflight warnings. Keep left and top insets nonnegative. Overflowing boxes and stickies trigger fitting automatically when added to an existing frame or a new box, sticky or code batch. Use `fit:false` for intentional clipping. Code blocks always expand their frame.
+- Growth leaves other frames in place by default. If that would crowd a spaced stack, the save fails. Existing gaps under 160 units may shrink until frame bodies touch. To allow lower frames to move, preview with `reflow:true,dryRun:true` on `frame_update`, a framed `board_draw`, a flow patch or a `board_edit` growing at most one code frame. Inspect `frameBounds`, `moves` and `issues` (under `plans` for code edits). Resolve issues before applying without `dryRun`. The entire change uses one revision. A locked neighbour or a cascade into a separate column blocks the save.
+- Automatic placement and reflow target unrotated page frames. Checks include page obstacles for relative placement, manual framed drawings and growth. Distant text and arrows can be excluded from saved geometry. Nearby complex obstacles may require a connected viewer. Growth checks newly occupied space. For nested or rotated frames regular resizing works without automatic neighbour checks. Keep nested frames inside their parent. Explicit page coordinates can leave a smaller gap. All three creation tools check for overlap. Only use `allowOverlap:true` on `frame_create` to place an empty frame intentionally over existing work at explicit page coordinates. Manual moves and editor gestures do not trigger reflow.
+
+### Agent Presence and focused reads in v0.14
+
+A current `board_read` targeting a frame, shape IDs or a selection highlights **Reviewing section** for 12 seconds. Another targeted read renews the timer. Shape and selection results must contain 1–64 shapes. Broad reads, search alone and reads pinned to a revision stay quiet. A successful tracked write replaces an inferred marker with **Updated** for about 2 seconds. Explicit activity takes priority, including during intermediate writes.
+
+Use `board_list` to check each panel's `activitySubscribed`, `activityVisible` (when reported), `editorBuild` and `outdated`. The build ID identifies the loaded editor bundle. A different or unknown build is marked outdated. `board_activity.sent` counts sends, even if the viewer hid activity. A zero count includes a reason and recovery action. A labelled read with zero recipients includes `activityDelivery`. `OUTDATED_VIEWER` means a pre-presence tab reconnected. Save edits, then use the browser tab's reload control. An in-editor board refresh only reads data. Starting with v0.14, a reconnected viewer can offer **Reload tab** when it detects a different build. A draft disables the button.
 
 Save and reload existing whiteboard tabs once to load the updated viewer. A colored outline shows which part of the current page an agent is working on. Use **Hide activity** in the header to hide all markers. When a target is off screen, **Jump to agent** moves the camera if the board is saved and idle. The camera otherwise stays under your control. The inline viewer has no live activity channel.
 
@@ -143,7 +167,7 @@ For a multi-step task, announce the target with the first `board_read`. For exam
 {"boardId":"default","state":"working","label":"Laying out payment checks","zone":{"pageId":"page:page","x":500,"y":80,"w":600,"h":400}}
 ```
 
-Send `{"boardId":"default","state":"finish"}` on success or `state: "clear"` on cancellation to `board_activity` from the same MCP connection. A declaration survives writes and retries. Renew before 30 seconds for longer tasks. The newest task per connection and board replaces the previous target. Each connection can hold eight active boards and the viewer displays the four most recent markers on its page. The optional agent name is a display label. Independent MCP sessions on the same thread can mark different targets. Other threads cannot subscribe. A fresh tab can receive unexpired work. Disconnecting the agent or restarting the server clears its declarations.
+Send `{"boardId":"default","state":"finish"}` on success or `state: "clear"` on cancellation to `board_activity` from the same MCP connection. A declaration survives writes and retries. Renew before 30 seconds for longer tasks. The newest task per connection and board replaces the previous target. Automatic reviews never evict an explicit task. Each connection can hold eight active boards and the viewer displays the four most recent markers on its page. The optional agent name is a display label. Independent MCP sessions on the same thread can mark different targets. Other threads cannot subscribe. A fresh tab can receive unexpired work. Disconnecting the agent or restarting the server clears its declarations.
 
 Standalone draws, diagram changes, edits, moves, layouts and frame creates or updates can briefly show **Updated** after a save when a target frame or up to 64 IDs are available. No highlight is saved in the document, added to Undo or included in PNG exports. Activity cannot bypass draft or revision checks.
 
@@ -202,7 +226,7 @@ Use `board_diagram` for a branching flow. The server measures labels, sizes rect
 
 - Direction defaults to `down` and also accepts `right`. Node declaration order is immaterial. Edge order guides branch order and the entry into a closed cycle. Use two distinct node keys per edge. Parallel edges and return paths are supported. Keep edge labels brief (120 characters maximum). Spacing accounts for branch label widths. Try `right` for wordy branches. Long diamond questions may receive line breaks at spaces to fit the sloping sides.
 - The router uses native straight or circular arrows. It checks card clearance and separates parallel paths and labels. Very dense graphs can still have edge crossings. If no safe route is found, `ROUTE_BLOCKED` leaves the revision unchanged. Change direction or split the drawing. Moving a card keeps arrows attached. Routing is calculated at creation time.
-- To check manual geometry, add `dryRun:true` to `board_draw`. No revision is written. `warnings` lists detected issues and `examples` maps each warning to the first affected zero-based shape indexes in the expanded batch. Checks include stacked connectors and use estimated label rectangles and authored paths. They can give conservative warnings. They cover the new batch and its frame only. Manual sequence lifelines are unsupported. Use `board_diagram` for sequences. Correct warnings and omit dryRun to save.
+- To check manual geometry, add `dryRun:true` to `board_draw`. No revision is written. `warnings` lists detected issues and `examples` maps batch warnings to the first affected zero-based shape indexes in the expanded batch. Checks include stacked connectors and use estimated label rectangles and authored paths. They can give conservative warnings. Page placement checks also report frame conflicts in `issues`. Check existing children with `fit:true`. Manual sequence lifelines are unsupported. Use `board_diagram` for sequences. Correct warnings and omit dryRun to save.
 - Manual `notes` items have a default `height` of 200 px. On a possible overflow, the dry run returns `suggestedNoteHeights` by zero-based generated shape index. Apply the largest suggested height for each grid and extend its frame if needed. The default row spacing is the height plus 24 px. An explicit `rowHeight` still controls spacing. Rerun the check before saving.
 - `frame_focus` reserves space for the title and measures the available canvas around editor controls before centering the frame. Camera zoom limits still apply to very large diagrams. Reload previously open panels once after saving to pick up the new focus and page measurement code.
 - Run `npm run test:diagram` for [release verification](review/verification/README.md) and `npm run benchmark:flow` for a disposable browser test timed through rendered geometry checks.
@@ -226,9 +250,9 @@ Use `board_diagram` for a new framed drawing. The server measures text in one ba
 
 - For a linear process use `diagram: {steps: ["Open", "Review", "Save"], direction: "down"}`. Choose `right` for a horizontal chain. For comparisons use `diagram: {columns: [{heading: "Evidence"}, {heading: "Decision"}], rows: [["Tests passed", "Ship"]], arrows: true}`. Optional fields include title, subtitle, column color and width. Step and comparison connectors follow moved cards.
 - A sequence takes two to twelve participants. Each message names two distinct participants and a single-line label. Add true for replies. Each phase can supply one note of up to 180 characters per workstream. Null keeps a slot empty. Omit workstreams and notes for a plain sequence. Message arrows and lifelines keep their time positions.
-- Revision zero creates a missing board. For existing boards pass the current revision and specify a page on multi-page boards. The origin defaults to (0, 0) on empty pages. On occupied pages the next diagram starts 80 px below stored bounds for unrotated boxes, frames, media and notes. For more complex objects a clean panel measures the page. Without a current panel supply an explicit x and y. The caller owns clearance at explicit positions. Each diagram can contain 500 shapes including the frame. Invalid requests and revision conflicts leave no partial drawing.
+- Revision zero creates a missing board. For existing boards pass the current revision and specify a page on multi-page boards. The origin defaults to (0, 0) on empty pages. On occupied pages the next diagram starts 160 px below stored bounds for unrotated boxes, frames, media and notes. For more complex objects a clean panel measures the page. Without a current panel supply an explicit x and y. The caller owns clearance at explicit positions. Each diagram can contain 500 shapes including the frame. Invalid requests and revision conflicts leave no partial drawing.
 - A connected panel measures the bundled sans font. Without one, a temporary offline Chromium page uses the same code. Install Brave, Chrome or Playwright Chromium for headless drawing. A busy panel can reject a measurement. Unsaved drafts block writes, including during measurement.
-- For manually positioned content, `board_draw` accepts either an existing `frameId` or a new `frame: {name, x, y, w, h}` with explicit bounds. Coordinates inside are frame-local. Give boxes unique `key` strings and include `{type: "connector", from: "a", to: "b", text: "Yes"}` in the same batch. Optional `bend` sets curvature. Manual geometry, diamond labels, arrow routing and obstacle clearance remain the caller's responsibility. The original `arrow` item remains unbound.
+- For manually positioned content, `board_draw` accepts either an existing `frameId` or a new `frame: {name, w, h}` with optional `x` and `y`. Coordinates inside are frame-local. Give boxes unique `key` strings and include `{type: "connector", from: "a", to: "b", text: "Yes"}` in the same batch. Optional `bend` sets curvature. Manual geometry, diamond labels, arrow routing and obstacle clearance remain the caller's responsibility. The original `arrow` item remains unbound.
 - Run `npm run test:diagram` for the [release checks](review/verification/README.md). Run `npm run benchmark` to measure the live MCP paths on disposable boards.
 
 ### Faster agent workflows in v0.9
@@ -249,6 +273,7 @@ Layout runs on request. Select a frame by its heading to arrange its direct chil
 | --- | --- | --- |
 | Grid | `grid` | Align columns and rows using the largest item in each. Choose the column count or leave it on Auto. |
 | Single row or column | `row`, `column` | Place items in one horizontal or vertical line. |
+| Space frames vertically | `space-frames` | Open tight gaps among selected page frames while keeping their original columns. |
 | Align existing rows | `rows` | Preserve headings and rows with top edges within 12 px. Order cells left to right, align columns and grow rectangular boxes to the tallest cell in each row. |
 | Flow right or down | `flow-right`, `flow-down` | Follow directed arrows from sources to destinations and center branching layers. Retry loops are supported. Back edges do not affect layer order. |
 
@@ -266,7 +291,7 @@ For example, ask “Arrange my selected stickies in three columns” or “Align
 }
 ```
 
-`board_layout` requires `boardId` and `expectedRevision` even for previews. Use either a `frameId` or 1–500 sibling `shapeIds`. The ID list determines item order for rows, columns and grids. Frame contents use stacking order. `columns` applies only to grids. The default gap is 32 px, increasing to 96 px with connectors. The preview returns the proposed updates and content bounds. Omit `dryRun` to apply the layout in one revision. Existing IDs, text, styles and bindings survive the move.
+`board_layout` requires `boardId` and `expectedRevision` even for previews. Use either a `frameId` or 1–500 sibling `shapeIds`. The ID list determines item order for rows, columns and grids. Frame contents use stacking order. `columns` applies only to grids. The default gap is 32 px, increasing to 96 px with connectors and 160 px above frames. The preview returns the proposed updates and content bounds. Omit `dryRun` to apply the layout in one revision. Existing IDs, text, styles and bindings survive the move.
 
 A clean side panel measures text, including extra height needed for upright labeled boxes and notes. Specify `panelId` if several panels show the same board. Without a panel, the server uses saved dimensions for upright notes, geometric shapes, images, videos and frames. Standalone text, rotated shapes and groups need a panel. Check the returned `measurement` field for `panel` or `saved`.
 
@@ -324,13 +349,13 @@ For example, ask to “Wrap my selected sticky notes in a green frame called Imp
 
 | Task | Arguments |
 | --- | --- |
-| Create an empty frame | Supply `name`, `x`, `y`, `w`, `h` and optionally `color`, `pageId` or `parentFrameId`. |
+| Create an empty frame | Supply `name`, `w`, `h` and optionally `color` and `pageId`. For a nested frame include `parentFrameId` and local `x` and `y`. |
 | Wrap saved shapes | Supply `name` and 1–500 sibling `shapeIds`. The editor measures them. Padding defaults to 32 pixels. Omit the rectangle and parent arguments. |
-| Draw inside a frame | Pass `frameId` to `board_draw`. All coordinates including arrow endpoints start at the frame's top left. The frame stays the same size. |
+| Draw inside a frame | Pass `frameId` to `board_draw`. All coordinates including arrow endpoints start at the frame's top left. Overflowing boxes, stickies and code can grow the frame. Use `fit:true` to fit a manual batch. |
 | Move a frame | Pass its ID in `board_move.shapeIds`. Offsets follow the parent axes. Selecting a frame and its children together moves them once. |
 | Focus, update or unwrap | Supply `frameId`. Include the current `expectedRevision` for all writes, including creation. |
 
-Wrapping and focus require a connected side panel with no pending edits or active gestures. When several tabs show the board, pass the specific `panelId` from `board_list`. A reconnect assigns a new panel ID. A focus request waits briefly for a preceding save to arrive. Camera changes stay local to the target tab. Creating an empty frame, listing, updating, drawing and unwrapping work without a browser.
+Wrapping and focus require a connected side panel with no pending edits or active gestures. When several tabs show the board, pass the specific `panelId` from `board_list`. A reconnect assigns a new panel ID. A focus request waits briefly for a preceding save to arrive. Camera changes stay local to the target tab. Creating a frame at explicit coordinates, listing, updating, drawing and unwrapping work without a browser.
 
 Wrap siblings on the same page or in the same frame. Select a group as a whole to preserve its members. Include bound arrows with their targets. The server rejects crossing bindings, unsafe changes to arrow order and arrows attached directly to a frame being removed. Locked shapes cannot be directly moved or reparented. An unselected locked child travels with its frame.
 

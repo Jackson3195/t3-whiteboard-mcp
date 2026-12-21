@@ -32,7 +32,8 @@ function markers(editor, events, revision) {
     const angle = Math.atan2(y + h/2 - height/2, x + w/2 - width/2);
     const direction = directions[(8 + Math.round(angle * 4 / Math.PI)) % 8];
     const left = off ? 10 : Math.max(6, Math.min(width - 344, x - 9));
-    const start = Math.min(height - 36, off ? minTop : Math.max(minTop, y - 37));
+    const offset = event.shapeIds?.some(id => editor.getShape(id)?.type === 'frame') ? 68 : 37;
+    const start = Math.min(height - 36, off ? minTop : Math.max(minTop, y - offset));
     const top = [0, -38, 38, -76, 76, -114, 114].map(d => start + d)
       .find(t => t >= minTop && t <= height - 32 &&
         !placed.some(p => Math.abs(p.top - t) < 37 && Math.abs(p.left - left) < 340)) ?? start;

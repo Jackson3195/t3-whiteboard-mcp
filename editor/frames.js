@@ -1,3 +1,4 @@
+import { frameGap } from '../shared/frame-spacing.mjs';
 import { CodeGeoUtil } from './code.jsx';
 import { focusFrame } from './focus.js';
 import { measureText } from '../shared/measure-text.mjs';
@@ -56,7 +57,7 @@ export function frameCommands() {
       const ids = editor.getSortedChildIdsForParent(pageId);
       await loadLayoutFonts(editor, ids);
       if (check() !== editor || current.board.revision !== revision) throw new Error('Drawing changed during measurement.');
-      let bottom = -80;
+      let bottom = -frameGap;
       for (const id of ids) {
         const bounds = editor.getShapePageBounds(id);
         if (!bounds) throw new Error('Unable to measure page content. Supply x and y.');

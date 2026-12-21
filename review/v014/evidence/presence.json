@@ -1,0 +1,16 @@
+{
+  "before": {
+    "during": [],
+    "afterEdit": "Updated",
+    "explicitTask": "Preparing delivery",
+    "finalRevision": 5
+  },
+  "after": {
+    "during": [
+      "Reviewing section"
+    ],
+    "afterEdit": "Updated",
+    "explicitTask": "Preparing delivery",
+    "finalRevision": 5
+  }
+}

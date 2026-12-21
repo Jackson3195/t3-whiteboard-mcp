@@ -1,3 +1,4 @@
+import { planFrame, frameRect, requirePlacement } from './placement.mjs';
 import { codeChanges, setCode } from './code.mjs';
 import { codeOptions } from '../shared/code.mjs';
 import { label } from '../shared/selection.mjs';
@@ -28,7 +29,8 @@ function endpoint(shape, terminal, x, y, bindings) {
   shape.props[terminal] = { x: cos * dx + sin * dy, y: cos * dy - sin * dx };
 }
 
-function edit(doc, changes) {
+async function edit(doc, { changes, reflow, dryRun }, panels, thread) {
+  const affected = new Map();
   const shapeIds = changes.map(c => c.shapeId);
   distinct(shapeIds);
   const originals = shapeIds.map(id => structuredClone(doc.shape(id, true)));
@@ -45,6 +47,8 @@ function edit(doc, changes) {
     if (codeOptions(shape)) {
       const { code = label(shape), ...options } = patch;
       if (Object.keys(options).some(k => !(k in codeChanges))) throw new Error('Use code, language, filename, lineNumbers or highlightLines.');
+      const parent = doc.records[shape.parentId];
+      if (parent.type === 'frame' && !affected.has(parent.id)) affected.set(parent.id, frameRect(parent));
       setCode(doc, shape, code, { ...codeOptions(shape), ...options });
       schema.types.shape.validate(shape);
       continue;
@@ -87,8 +91,20 @@ function edit(doc, changes) {
     }
     schema.types.shape.validate(shape);
   }
-  const same = originals.every(s => isDeepStrictEqual(s, doc.records[s.id]));
-  return { ...(same ? doc.unchanged() : doc.commit()), shapeIds };
+  const growing = [...affected].filter(([id, old]) => {
+    const { w, h } = doc.frame(id).props;
+    return w > old.w || h > old.h;
+  });
+  if (reflow && (!affected.size || growing.length > 1)) throw new Error('Reflow requires code growth in at most one frame.');
+  const plans = [];
+  for (const [id, old] of growing) {
+    plans.push(await planFrame(doc, doc.frame(id, true), old, reflow, panels, thread));
+  }
+  const details = plans.length ? { plans } : {};
+  if (dryRun) return { ...doc.unchanged(), ...details, dryRun, shapeIds };
+  for (const plan of plans) requirePlacement(plan);
+  const same = !plans.length && originals.every(s => isDeepStrictEqual(s, doc.records[s.id]));
+  return { ...(same ? doc.unchanged() : doc.commit()), ...details, shapeIds };
 }
 
 function remove(doc, shapeIds) {
@@ -132,6 +148,8 @@ export function registerShapes(tool, store, thread, panels, id) {
   }
   tool('board_edit', 'Edit saved shapes in place in one revision. One change per shapeId. Use frame_update for frames and board_move to reposition. Arrow endpoints are unbound pairs x1,y1 or x2,y2 in parent coordinates.', {
     ...write,
+    reflow: z.boolean().optional().describe('Allow lower frames to move when at most one code frame grows'),
+    dryRun: z.boolean().optional(),
     changes: z.array(z.strictObject({
       shapeId: id, ...codeChanges,
       text: z.string().max(2000).optional().describe('Replace the entire note, text, geo or arrow label with plain text.'),
@@ -141,7 +159,7 @@ export function registerShapes(tool, store, thread, panels, id) {
       dashed: z.boolean().optional().describe('Geo or arrow'),
       x1: coord, y1: coord, x2: coord, y2: coord,
     })).min(1).max(500),
-  }, args => edit(load(args), args.changes), false);
+  }, args => edit(load(args), args, panels, thread), false);
   tool('board_delete', 'Delete only the listed saved shapes in one revision. Include all descendants of deleted containers. Surviving arrows bound to deleted targets block deletion. Use frame_remove to unwrap.', {
     ...write, shapeIds: z.array(id).min(1).max(500),
   }, args => remove(load(args), args.shapeIds), false, { destructiveHint: true });

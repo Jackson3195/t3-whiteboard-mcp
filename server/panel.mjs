@@ -1,5 +1,5 @@
 import { activityHub } from './activity.mjs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -35,20 +35,23 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
   const sessions = panelSessions(directory);
   const clients = new Map();
   const activity = activityHub(clients);
+  // Pin the served editor and its identifier to this server lifetime.
+  // Old tabs reconnect without fetching the new HTML.
+  const html = readFileSync(new URL('../dist/editor.html', import.meta.url), 'utf8');
+  const editorBuild = createHash('sha256').update(html).digest('hex').slice(0, 16);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
   const server = createServer((req, res) => {
     if (!hosts.has(req.headers.host) || req.method !== 'GET' || !/^\/board\/[a-f0-9]{24}$/.test(req.url)) {
       return res.writeHead(404).end();
     }
     try {
-      const html = readFileSync(new URL('../dist/editor.html', import.meta.url), 'utf8');
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
         'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
           "img-src data: blob:; font-src data:; media-src data: blob:; frame-ancestors 'none'; " +
           "base-uri 'none'; form-action 'none'; connect-src ws://" + req.headers.host,
-      }).end(html.replace('<html ', '<html data-panel '));
+      }).end(html.replace('<html ', `<html data-panel data-build="${editorBuild}" `));
     } catch {
       res.writeHead(503).end('Build the whiteboard editor first.');
     }
@@ -87,7 +90,7 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
       const send = value => {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value));
       };
-      send({ ready: entry.boardId, resume: entry.resume, activityV1: true });
+      send({ ready: entry.boardId, resume: entry.resume, activityV1: true, editorBuild });
       ws.on('message', (raw) => {
         let msg;
         try {
@@ -115,6 +118,10 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
             const joined = !client.activity || client.boardId !== client.context.boardId || msg.resubscribe === true;
             client.boardId = client.context.boardId;
             client.activity = msg.activityV1 === true;
+            client.legacy = !Object.hasOwn(msg, 'activityV1');
+            client.editorBuild = typeof msg.editorBuild === 'string' && /^[a-f0-9]{16}$/.test(msg.editorBuild)
+              ? msg.editorBuild : undefined;
+            client.activityVisible = typeof msg.activityVisible === 'boolean' ? msg.activityVisible : undefined;
             if (joined && client.activity) activity.replay(ws, client);
             return;
           }
@@ -176,7 +183,13 @@ export async function startPanels(store, { commandTimeout = 4000, directory = st
     },
     active(thread) {
       return [...clients.values()].filter(c => c.ticket.thread === thread && c.context)
-        .map(c => ({ ...c.context, path: c.ticket.path, panelId: c.panelId }));
+        .map(c => {
+          const outdated = c.editorBuild !== editorBuild;
+          return { ...c.context, path: c.ticket.path, panelId: c.panelId,
+            activitySubscribed: c.activity, activityVisible: c.activityVisible,
+            editorBuild: c.editorBuild, outdated,
+            ...(outdated && { action: 'Save any drafts and reload this browser tab to load the current editor.' }) };
+        });
     },
     async command(thread, panelId, message) {
       const matches = [...clients].filter(([ws, c]) => ws.readyState === WebSocket.OPEN &&

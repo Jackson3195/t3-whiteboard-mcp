@@ -1,0 +1,19 @@
+PASS Native diagram gap 80
+PASS Code already expands on baseline
+PASS Native diagram gap 160
+PASS Code already expands on candidate
+PASS No reflow without opt-in
+PASS Locked neighbour cancels entire change
+PASS Stale revision refused
+PASS Code growth reflows next frame
+PASS New item over existing child blocked
+PASS Left overflow refused
+PASS Clipped text refused
+PASS Relative above with occupied destination refusal
+PASS Relative below with occupied destination refusal
+PASS Relative leftOf with occupied destination refusal
+PASS Relative rightOf with occupied destination refusal
+PASS Existing untouched 32px gaps above and below are allowed
+PASS Wide intermediate cannot silently push the next column
+PASS Live measurement distinguishes nearby and distant page text and arrows
+PASS Unsaved panel blocks changes

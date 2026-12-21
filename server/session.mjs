@@ -82,7 +82,7 @@ function registerBoards(server, store, thread, panels) {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: uri } },
   }, args => response(open(args)));
-  tool('board_list', 'List boards and live side panels with their current selections and unsaved status. Check before editing a visible board.', {}, () => {
+  tool('board_list', 'List boards and connected viewers with activitySubscribed, activityVisible, outdated, selections and unsaved status. Check before editing a visible board.', {}, () => {
     const result = store.list(thread);
     const active = panels?.active?.(thread)?.map(panel => {
       const current = result.boards.find(board => board.boardId === panel.boardId);
@@ -92,7 +92,7 @@ function registerBoards(server, store, thread, panels) {
     if (active?.length) result.panels = active;
     return result;
   });
-  tool('board_read', 'Read a saved snapshot or compact shapes. Filters imply compact. Use scope selection for one synced panel, frameId for descendants, view graph with frameId for nodes and edges, view preview with search for short matches. Add activity to a current frame or shapeIds read to mark a public task. Follow nextOffset with offset.', {
+  tool('board_read', 'Read a saved snapshot or compact shapes. Filters imply compact. Use scope selection for one synced panel, frameId for descendants, view graph with frameId for nodes and edges, view preview with search for short matches. Targeted unpinned reads highlight for 12s. Add activity to a frame or shapeIds read for a 30s public task. Follow nextOffset with offset.', {
     boardId: id, revision: z.int().positive().optional(), compact: z.boolean().optional(),
     view: z.enum(['graph', 'preview']).optional(),
     ...(panels && { activity: activityLabel.optional() }),
@@ -101,10 +101,10 @@ function registerBoards(server, store, thread, panels) {
     limit: z.int().min(1).max(500).optional(), offset: z.int().nonnegative().optional(),
   }, args => readBoard(store, thread, panels, args));
   registerDiagram(tool, documents, thread, panels, id);
-  tool('board_draw', 'Append editable items in one save. Use type code with code and language for source snippets. Connect boxes by key with connector from/to. dryRun checks manual layouts for collisions and clipping without saving. Use expectedRevision 0 ONLY to create a missing board. Use summary=true when IDs are unnecessary. Coordinates are page pixels or local to frameId. Up to 500 generated shapes.', {
+  tool('board_draw', 'Append editable items in one save. Omit frame x and y to append below content or use frame.relative. fit:true grows around items with 40px padding and blocks warnings. reflow:true shifts affected lower frames on growth. Use type code with code and language for source snippets. Connect boxes by key with connector from/to. dryRun checks manual layouts for collisions and clipping without saving. Use expectedRevision 0 ONLY to create a missing board. Use summary=true when IDs are unnecessary. Coordinates are page pixels or local to frameId. Up to 500 generated shapes.', {
     boardId: id.optional().describe('Defaults to default'), expectedRevision: z.int().nonnegative(),
     pageId: id.optional().describe('Required on multi-page boards unless frameId is set'), frameId: id.optional(),
-    frame: frameSpec.optional(), dryRun: z.boolean().optional(), summary: z.boolean().optional(), items: drawingItems,
+    frame: frameSpec.optional(), fit: z.boolean().optional(), reflow: z.boolean().optional(), dryRun: z.boolean().optional(), summary: z.boolean().optional(), items: drawingItems,
   }, args => draw(documents, thread, args, panels), false);
   tool('board_history', 'List up to 50 saved revisions, newest first.', {
     boardId: id, before: z.int().positive().optional(),
@@ -155,7 +155,7 @@ export function session(store, panels) {
       if (!peer) {
         if (line === 'ping') return `pong ${process.pid}`;
         const { threadId } = binding.parse(JSON.parse(line));
-        const server = new McpServer({ name: 't3-whiteboards', version: '0.13.0' }, {
+        const server = new McpServer({ name: 't3-whiteboards', version: '0.14.0' }, {
           instructions: 'Use board_list for current revisions and small selections. Wait for pending edits to be saved. Use board_diagram for fitted flowcharts, steps, comparisons or sequences with notes, frameId and patch to extend flows, board_draw for code or manual geometry, board_edit for changes, and filtered board_read for details. For longer work declare a short public activity on board_read or board_activity, then finish or clear it. Pass the current revision for writes. Never use a compact read as a snapshot.',
         });
         activity = registerBoards(server, store, threadId, panels);

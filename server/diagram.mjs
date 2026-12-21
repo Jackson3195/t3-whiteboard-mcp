@@ -5,7 +5,7 @@ import { documentFor } from './document.mjs';
 import { appendItems, appendFrame } from './draw.mjs';
 import { layout, fitRows } from './fit-rows.mjs';
 import { measurer } from './measure-text.mjs';
-import { problem } from './errors.mjs';
+import { frameOrigin, anchorFor, beside, relativeSpec, planFrame, requirePlacement, frameRect } from './placement.mjs';
 
 const label = z.string().trim().min(1).max(2000);
 const participant = label.max(80);
@@ -135,45 +135,27 @@ async function planSequence({ participants, workstreams, phases }, batch) {
 }
 
 export function registerDiagram(tool, store, thread, panels, id) {
-  tool('board_diagram', 'Create with frame + diagram, or edit a flow in place with frameId + patch (dryRun optional). Reference nodes by saved key or shape ID, remove edges by arrow ID. Use {nodes,edges} for directed flowcharts, {steps:[...]}, {columns,rows,arrows:true} or {participants,workstreams,phases}. Steps and row arrows stay attached. Omit x and y to append below measured content. A live panel can measure complex shapes. Revision 0 creates a missing board.', {
+  tool('board_diagram', 'Create with frame + diagram, or edit a flow in place with frameId + patch (dryRun optional). Reference nodes by saved key or shape ID, remove edges by arrow ID. Use {nodes,edges} for directed flowcharts, {steps:[...]}, {columns,rows,arrows:true} or {participants,workstreams,phases}. Steps and row arrows stay attached. Omit x and y to append below measured content or specify relative. For patch growth, reflow:true can shift lower frames. A live panel can measure complex shapes. Revision 0 creates a missing board.', {
     boardId: id.optional(), expectedRevision: z.int().nonnegative(), pageId: id.optional(),
-    frame: label.max(120).optional(), x: coord, y: coord, diagram: diagram.optional(),
+    relative: relativeSpec, reflow: z.boolean().optional(), frame: label.max(120).optional(), x: coord, y: coord, diagram: diagram.optional(),
     frameId: id.optional(), patch: patchSpec.optional(), dryRun: z.boolean().optional(),
   }, async args => {
     const doc = documentFor(store, thread, args);
     if (args.patch || args.frameId) {
-      if (!args.patch || !args.frameId || !args.expectedRevision || args.diagram || args.frame ||
+      if (!args.patch || !args.frameId || !args.expectedRevision || args.diagram || args.frame || args.relative ||
           args.x !== undefined || args.y !== undefined) throw new Error('Use frameId, patch and the saved revision only.');
-      return patchFlow(doc, args, measurer(panels, thread, doc));
+      const old = frameRect(doc.frame(args.frameId));
+      return patchFlow(doc, args, measurer(panels, thread, doc), async frame => {
+        const plan = await planFrame(doc, frame, old, args.reflow, panels, thread);
+        if (!args.dryRun) requirePlacement(plan);
+        return plan;
+      });
     }
     if (!args.frame || !args.diagram || args.dryRun) throw new Error('Creation requires frame and diagram. dryRun is for patches.');
-    const { pageId } = doc.target(args.pageId);
-    const obstacles = doc.children(pageId);
-    const automatic = args.x === undefined && args.y === undefined;
-    const originRequired = () => problem('ORIGIN_REQUIRED', 'Specify both x and y for this page.',
-      'Open a current panel for automatic placement or choose an unoccupied position using board_read.');
-    if ((args.x === undefined) !== (args.y === undefined)) throw originRequired();
-    let bottom = -80;
-    if (automatic && obstacles.some(s => s.rotation || !['geo', 'frame', 'image', 'video', 'note'].includes(s.type))) {
-      const live = panels?.active?.(thread).find(p => p.boardId === doc.boardId);
-      if (!live) throw originRequired();
-      try {
-        const result = await panels.command(thread, live.panelId, {
-          command: 'pageBottom', boardId: doc.boardId, revision: doc.revision, pageId,
-        });
-        bottom = z.number().min(-80).parse(result.value);
-      } catch (error) {
-        if (error.message === 'Unknown panel command.') throw originRequired();
-        throw error;
-      }
-    } else if (automatic) {
-      for (const s of obstacles) {
-        const height = s.type === 'note' ? (200 + s.props.growY) * s.props.scale : s.props.h + (s.props.growY ?? 0);
-        bottom = Math.max(bottom, s.y + height);
-      }
-    }
-    const y = args.y ?? bottom + 80;
-    if (y > 1e7) throw new Error('Specify an origin within the canvas coordinate limits.');
+    if (args.reflow) throw new Error('Use reflow only for patches.');
+    const anchor = anchorFor(doc, args.pageId, args);
+    const { pageId } = doc.target(anchor?.parentId ?? args.pageId);
+    const origin = anchor ? null : await frameOrigin(doc, pageId, args, panels, thread);
     const batch = measurer(panels, thread, doc);
     const spec = args.diagram;
     const plan = 'nodes' in spec ? await planFlow(spec, batch) : 'steps' in spec ? await planSteps(spec, batch) :
@@ -181,8 +163,11 @@ export function registerDiagram(tool, store, thread, panels, id) {
     budget(plan.items.length);
     const { w, h } = plan.frame;
     if (w > 1e5 || h > 1e5) throw new Error('Diagram exceeds 100000 px. Split the diagram.');
-    const bounds = { x: args.x ?? 0, y, w, h };
+    const bounds = { ...(origin ?? beside(anchor, args.relative.side, plan.frame)), w, h };
     const frameId = appendFrame(doc, pageId, { name: args.frame, ...bounds });
+    if (anchor || args.x !== undefined) {
+      requirePlacement(await planFrame(doc, doc.records[frameId], null, false, panels, thread, !anchor));
+    }
     if ('nodes' in spec) doc.records[frameId].meta.whiteboardDirection = spec.direction;
     const ids = appendItems(doc, frameId, plan.items);
     return { ...doc.commit(), pageId, frameId, bounds, created: ids.length + 1 };

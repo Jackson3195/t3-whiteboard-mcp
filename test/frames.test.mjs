@@ -166,7 +166,7 @@ test('wrap and unwrap preserve internal arrow bindings and reject crossing or om
     const old = before.snapshot.store[id], current = read().snapshot.store[id];
     assert.deepEqual(current, old.typeName === 'shape' ? { ...old, index: current.index } : old);
   }
-  const empty = await change('frame_create', rect);
+  const empty = await change('frame_create', { ...rect, allowOverlap: true });
   edit(records => bind(records, 'start', empty.frameId));
   await assert.rejects(change('frame_remove', { frameId: empty.frameId }), /Detach/);
 });

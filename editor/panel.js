@@ -22,7 +22,8 @@ function remember(key, value) {
 }
 
 export function panelApp() {
-  let supportsActivity = false, listener;
+  const editorBuild = document.documentElement.dataset.build;
+  let supportsActivity = false, listener, activityVisible = true, outdated = false;
   let socket, ready = false, serial = 0, lastContext;
   const pending = new Map();
   const revisions = new Map();
@@ -35,17 +36,21 @@ export function panelApp() {
     const context = supportsActivity ? lastContext : { ...lastContext,
       selection: lastContext.selection?.map(({ nodeKey, ...rest }) => rest) };
     const activityV1 = supportsActivity && listener?.boardId === context.boardId;
-    socket.send(JSON.stringify({ context, activityV1, resubscribe }));
+    socket.send(JSON.stringify({ context, activityV1, resubscribe, editorBuild, activityVisible }));
   }
 
   const app = {
+    setActivityVisible(value) {
+      activityVisible = value;
+      publishContext();
+    },
     watchActivity(boardId, callback) {
       listener = { boardId, callback };
       publishContext(true);
       return () => { listener = undefined; };
     },
     frames: frameCommands(),
-    getHostContext: () => ({ theme: theme.matches ? 'dark' : 'light' }),
+    getHostContext: () => ({ theme: theme.matches ? 'dark' : 'light', outdated }),
     getHostCapabilities: () => ({ updateModelContext: {} }),
     sendSizeChanged() {},
     markDirty() {
@@ -89,9 +94,10 @@ export function panelApp() {
             token = msg.resume;
             remember(key, token);
             supportsActivity = msg.activityV1 === true;
+            outdated = !!msg.editorBuild && msg.editorBuild !== editorBuild;
             ready = true;
             attempts = 0;
-            app.onhostcontextchanged?.({ disconnected: false, expired: false });
+            app.onhostcontextchanged?.({ disconnected: false, expired: false, outdated });
             if (!started) {
               started = true;
               app.ontoolresult({ structuredContent: { boardId: (saved && recall(key + ':board')) || msg.ready } });

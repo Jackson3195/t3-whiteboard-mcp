@@ -51,7 +51,7 @@ test('sequence skips null cells without shifting the color or position, then app
   assert.equal(notes[0].props.color, 'yellow');
   assert.equal(notes[0].x, 1160);
   const second = await change('board_diagram', request);
-  assert.equal(second.bounds.y, result.bounds.h + 80);
+  assert.equal(second.bounds.y, result.bounds.h + 160);
   for (const [id, record] of Object.entries(first)) assert.deepEqual(read().snapshot.store[id], record);
   await change('board_draw', { items: [{ type: 'text', x: 0, y: 10, text: 'Unknown width' }] });
   panels.active = () => [];
@@ -212,4 +212,32 @@ test('manual sticky height contributes to the summary and spacing of each row', 
     items: [{ type: 'notes', x: 5, y: 7, rows: [['A'], ['B']], height: 310 }], summary: true,
   });
   assert.deepEqual(bounds, { x: 5, y: 7, w: 200, h: 644 });
+});
+
+test('code frames append below the saved page, keep explicit origins and preserve local coordinates', async t => {
+  const { change, read, panels } = await fixture(t);
+  const frame = { name:'Types',w:3000,h:1900 };
+  const items = [{type:'code',language:'typescript',code:'type Result = string',x:30,y:20}];
+  const a = await change('board_draw',{frame,items});
+  const b = await change('board_draw',{frame,items});
+  const records = read().snapshot.store;
+  assert.equal(records[a.frameId].y,0);
+  assert.equal(records[b.frameId].y,2060);
+  assert.equal(records[b.shapeIds[0]].y,20);
+  assert.equal(records[b.shapeIds[0]].parentId,b.frameId);
+  const explicit = await change('frame_create',{...frame,x:4000,y:18});
+  assert.equal(explicit.y,18);
+  const before = read();
+  await assert.rejects(change('frame_create',{...frame,parentFrameId:b.frameId}),/Supply x/);
+  await assert.rejects(change('board_draw',{frame:{...frame,x:12},items}),/both x and y/);
+  assert.deepEqual(read(),before);
+  await change('board_draw',{items:[{type:'text',x:10,y:4400,text:'Below'}]});
+  await assert.rejects(change('board_draw',{frame,items}),/both x and y/);
+  panels.active = () => [{boardId:'default',panelId:'A'}];
+  panels.command = async (_thread,_panel,msg) => {
+    assert.equal(msg.command,'pageBottom');
+    return {value:4500};
+  };
+  const last = await change('board_draw',{frame,items});
+  assert.equal(read().snapshot.store[last.frameId].y,4660);
 });

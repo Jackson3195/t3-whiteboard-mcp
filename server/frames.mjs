@@ -1,3 +1,4 @@
+import { frameOrigin, anchorFor, beside, relativeSpec, planFrame, requirePlacement, frameRect } from './placement.mjs';
 import { DefaultColorStyle } from '@tldraw/tlschema';
 import { getIndexAbove, getIndicesAbove, getIndicesBetween, sortByIndex } from '@tldraw/utils';
 import { z } from 'zod';
@@ -81,12 +82,12 @@ function rectangleFromMeasurements(value, ids, padding) {
     h: Math.max(1, Math.max(...boxes.map(b => b.y + b.h)) + padding - y) });
 }
 
-async function create(doc, args, command) {
+async function create(doc, args, command, panels, thread) {
   const { name, color = 'black', shapeIds, parentFrameId, pageId, x, y, w, h, padding, panelId } = args;
   let target, rect, index;
   let children = [];
   if (shapeIds) {
-    if ([parentFrameId, pageId, x, y, w, h].some(v => v !== undefined)) {
+    if ([parentFrameId, pageId, x, y, w, h, args.relative].some(v => v !== undefined)) {
       throw new Error('Use shapeIds alone to wrap shapes. Their parent and geometry are inferred.');
     }
     if (new Set(shapeIds).size !== shapeIds.length) throw new Error('Duplicate shape IDs.');
@@ -103,9 +104,11 @@ async function create(doc, args, command) {
     index = children.at(-1).index;
   } else {
     if (padding !== undefined || panelId) throw new Error('padding and panelId require shapeIds.');
-    target = doc.target(pageId, parentFrameId);
-    if ([x, y, w, h].some(v => v === undefined)) throw new Error('Supply x, y, w, h or shapeIds to wrap.');
-    rect = dimensions.parse({ x, y, w, h });
+    const anchor = anchorFor(doc, pageId, args);
+    if (anchor && parentFrameId) throw new Error('Relative placement requires a page frame.');
+    target = doc.target(anchor?.parentId ?? pageId, parentFrameId);
+    if (!w || !h || (parentFrameId && (x === undefined || y === undefined))) throw new Error('Supply x, y, w, h or shapeIds to wrap.');
+    rect = dimensions.parse({ ...(anchor ? beside(anchor, args.relative.side, args) : await frameOrigin(doc, target.pageId, args, panels, thread)), w, h });
     index = getIndexAbove(doc.children(target.parentId).at(-1)?.index ?? 'a0');
   }
   const frame = schema.types.shape.create({
@@ -118,6 +121,11 @@ async function create(doc, args, command) {
     child.x -= frame.x;
     child.y -= frame.y;
     schema.types.shape.validate(child);
+  }
+  const manual = !shapeIds && !parentFrameId && x !== undefined && y !== undefined;
+  if (args.allowOverlap && !manual) throw new Error('allowOverlap requires explicit page coordinates.');
+  if (args.relative || (manual && !args.allowOverlap)) {
+    requirePlacement(await planFrame(doc, frame, null, false, panels, thread, manual));
   }
   return { ...doc.commit(), frameId: frame.id, ...target, ...rect };
 }
@@ -164,23 +172,29 @@ export function registerFrames(tool, store, thread, panels, id) {
   }
   tool('frame_list', 'List native frames and direct child IDs, optionally by page. Positions are relative to each parent.',
     read, args => list(load(args), args.pageId));
-  tool('frame_create', 'Create a named frame with x, y, w, h relative to a page or parentFrameId. Alternatively wrap sibling shapeIds in a synced side panel with optional padding (default 32).', {
-    ...write, name: id, color, pageId: id.optional(), parentFrameId: id.optional(),
+  tool('frame_create', 'Create a named frame with w, h. Omit x and y to append below page content. For parentFrameId supply local x and y. Alternatively wrap sibling shapeIds in a synced side panel with optional padding (default 32).', {
+    allowOverlap: z.boolean().optional().describe('Only for deliberately overlapping an empty page frame at explicit x and y'),
+    ...write, name: id, color, relative: relativeSpec, pageId: id.optional(), parentFrameId: id.optional(),
     x: z.number().optional(), y: z.number().optional(), w: size, h: size,
     shapeIds: z.array(id).min(1).max(500).optional(), padding: z.number().nonnegative().optional(), panelId,
   }, args => {
     const doc = load(args);
-    return create(doc, args, (command, payload) => send(doc, args, command, payload));
+    return create(doc, args, (command, payload) => send(doc, args, command, payload), panels, thread);
   }, false);
-  tool('frame_update', 'Rename, recolor or resize a frame. Shrinking clips contents without scaling them. Use board_move to reposition.', {
+  tool('frame_update', 'Rename, recolor or resize a frame. Preview resizing with dryRun. Use reflow:true to move affected lower frames on growth. Shrinking clips contents.', {
     ...write, frameId: id, name: id.optional(), color, w: size, h: size,
-  }, ({ frameId, boardId, expectedRevision, ...props }) => {
+    reflow: z.boolean().optional(), dryRun: z.boolean().optional(),
+  }, async ({ frameId, boardId, expectedRevision, dryRun, reflow, ...props }) => {
     if (!Object.keys(props).length) throw new Error('Supply a name, color, width or height.');
     const doc = load({ boardId, expectedRevision });
     const frame = doc.frame(frameId, true);
+    const old = frameRect(frame);
     Object.assign(frame.props, props);
     schema.types.shape.validate(frame);
-    return { ...doc.commit(), frameId };
+    const plan = await planFrame(doc, frame, old, reflow, panels, thread);
+    if (dryRun) return { ...doc.unchanged(), dryRun, frameId, ...plan };
+    requirePlacement(plan);
+    return { ...doc.commit(), frameId, ...plan };
   }, false);
   tool('frame_remove', 'Unwrap a frame. Preserve contents in its original parent and reveal clipped portions.',
     { ...write, frameId: id }, args => remove(load(args), args.frameId), false);

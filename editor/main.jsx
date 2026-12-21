@@ -50,6 +50,10 @@ function Workspace({ initial }) {
     if (inPanel) app.frames.update({ board, editor, dirty, busy, newer, changes, cleanAt, remote, setRemote });
   });
 
+  useEffect(() => {
+    if (inPanel) app.setActivityVisible(showActivity);
+  }, [showActivity]);
+
   async function run(action) {
     if (busy) return;
     setError('');
@@ -274,6 +278,14 @@ function Workspace({ initial }) {
         <button className="primary" disabled={busy || !dirty || !editor || context.disconnected} onClick={() => run(save)}>Save</button>
       </div>
     </header>
+    {inPanel && context.outdated && <div className="upgrade" role="status">
+      {dirty ? 'Editor update available. Save your work first.' : 'A new whiteboard editor is available.'}
+      <button disabled={!editor || busy || dirty || context.disconnected} onClick={() => {
+        if (changes.current === cleanAt.current && !editor.getEditingShapeId() && !editor.inputs.getIsPointing()) {
+          window.location.reload();
+        } else setError('Finish editing and save before reloading.');
+      }}>Reload tab</button>
+    </div>}
     <div className="canvas">
       {board && <Tldraw key={board.key} shapeUtils={shapeUtils} licenseKey={TLDRAW_KEY || undefined} assetUrls={assetUrls} maxAssetSize={150 * 1024}
         components={components} assets={assets} snapshot={board.snapshot.store ? board.snapshot : undefined}
@@ -296,6 +308,12 @@ function Workspace({ initial }) {
           <label>Columns <input type="number" min="1" max="500" step="1" placeholder="Auto"
             value={layoutColumns} onChange={event => setLayoutColumns(event.target.value)}/></label>
         </div>
+        {selection.length > 1 && selection.every(id => {
+          const s = editor?.getShape(id);
+          return s?.type === 'frame' && !s.rotation && s.parentId.startsWith('page:');
+        }) && <button disabled={busy} onClick={() => run(() => arrange('space-frames'))}>
+          <Rows3/>Space frames vertically
+        </button>}
         <div className="layout-options">
           {layoutOptions.map(([mode, label, Glyph]) => {
             const needsArrows = mode.startsWith('flow-') && !hasConnectors;

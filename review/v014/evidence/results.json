@@ -1,0 +1,585 @@
+{
+  "baseline": "0bb576683668798e8ef70438c60fc2ad88203ec1",
+  "cases": [
+    {
+      "name": "Vertical space",
+      "before": {
+        "file": "1-before.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "board_layout",
+            "preview": false,
+            "bytes": 129
+          }
+        ],
+        "geometry": {
+          "2b · Extension": {
+            "body": [
+              106.96,
+              108.46,
+              771,
+              266
+            ],
+            "title": [
+              106.59,
+              84.46,
+              80.36,
+              21
+            ]
+          },
+          "2c · Versioned payloads": {
+            "body": [
+              106.96,
+              381.46,
+              771,
+              266
+            ],
+            "title": [
+              106.59,
+              357.46,
+              128.27,
+              21
+            ]
+          }
+        },
+        "gap": 32,
+        "titleClearancePx": -17
+      },
+      "after": {
+        "file": "1-after.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "board_layout",
+            "preview": false,
+            "bytes": 129
+          }
+        ],
+        "geometry": {
+          "2b · Extension": {
+            "body": [
+              106.96,
+              108.46,
+              771,
+              266
+            ],
+            "title": [
+              106.59,
+              84.46,
+              80.36,
+              21
+            ]
+          },
+          "2c · Versioned payloads": {
+            "body": [
+              106.96,
+              413.46,
+              771,
+              266
+            ],
+            "title": [
+              106.59,
+              389.46,
+              128.27,
+              21
+            ]
+          }
+        },
+        "gap": 160,
+        "titleClearancePx": 15
+      }
+    },
+    {
+      "name": "Reflow",
+      "before": {
+        "file": "2-before.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "frame_update",
+            "preview": false,
+            "bytes": 88
+          }
+        ],
+        "geometry": {
+          "1 · Compose": {
+            "body": [
+              141.84,
+              126.44,
+              221.8,
+              208
+            ],
+            "title": [
+              141.34,
+              98.94,
+              81.56,
+              24
+            ]
+          },
+          "2 · Validate": {
+            "body": [
+              141.84,
+              292.04,
+              221.8,
+              93
+            ],
+            "title": [
+              141.34,
+              264.54,
+              74.8,
+              24
+            ]
+          },
+          "3 · Deliver": {
+            "body": [
+              141.84,
+              457.64,
+              221.8,
+              93
+            ],
+            "title": [
+              141.34,
+              430.14,
+              69.11,
+              24
+            ]
+          },
+          "Separate column": {
+            "body": [
+              427.04,
+              292.04,
+              221.8,
+              93
+            ],
+            "title": [
+              426.54,
+              264.54,
+              107.44,
+              24
+            ]
+          }
+        },
+        "moved": [
+          0,
+          0
+        ],
+        "bodyGapPx": -42.4
+      },
+      "after": {
+        "file": "2-after.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "spike_frame",
+            "preview": true,
+            "bytes": 133
+          },
+          {
+            "name": "spike_frame",
+            "preview": false,
+            "bytes": 119
+          }
+        ],
+        "geometry": {
+          "1 · Compose": {
+            "body": [
+              141.84,
+              126.44,
+              221.8,
+              208
+            ],
+            "title": [
+              141.34,
+              98.94,
+              81.56,
+              24
+            ]
+          },
+          "2 · Validate": {
+            "body": [
+              141.84,
+              407.04,
+              221.8,
+              93
+            ],
+            "title": [
+              141.34,
+              379.54,
+              74.8,
+              24
+            ]
+          },
+          "3 · Deliver": {
+            "body": [
+              141.84,
+              572.64,
+              221.8,
+              93
+            ],
+            "title": [
+              141.34,
+              545.14,
+              69.11,
+              24
+            ]
+          },
+          "Separate column": {
+            "body": [
+              427.04,
+              292.04,
+              221.8,
+              93
+            ],
+            "title": [
+              426.54,
+              264.54,
+              107.44,
+              24
+            ]
+          }
+        },
+        "moved": [
+          250,
+          250
+        ],
+        "bodyGapPx": 72.6
+      }
+    },
+    {
+      "name": "Collision check",
+      "before": {
+        "file": "3-before.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "board_draw",
+            "preview": true,
+            "bytes": 218
+          },
+          {
+            "name": "board_draw",
+            "preview": false,
+            "bytes": 204
+          }
+        ],
+        "geometry": {
+          "Existing contract": {
+            "body": [
+              164.63,
+              208.63,
+              581,
+              331
+            ],
+            "title": [
+              164.13,
+              181.13,
+              107.2,
+              24
+            ]
+          },
+          "Proposed change": {
+            "body": [
+              384.63,
+              313.63,
+              481,
+              221
+            ],
+            "title": [
+              384.13,
+              286.13,
+              110.98,
+              24
+            ]
+          }
+        },
+        "warnings": [],
+        "visibleFrames": 2
+      },
+      "after": {
+        "file": "3-after.png",
+        "writes": 0,
+        "calls": [
+          {
+            "name": "spike_frame",
+            "preview": true,
+            "bytes": 226
+          },
+          {
+            "name": "spike_frame",
+            "preview": false,
+            "bytes": 212
+          }
+        ],
+        "geometry": {
+          "Existing contract": {
+            "body": [
+              164.63,
+              208.63,
+              581,
+              331
+            ],
+            "title": [
+              164.13,
+              181.13,
+              107.2,
+              24
+            ]
+          }
+        },
+        "warnings": [
+          "frame-overlap"
+        ],
+        "visibleFrames": 1
+      }
+    },
+    {
+      "name": "Relative placement",
+      "before": {
+        "file": "4-before.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "frame_list",
+            "preview": false,
+            "bytes": 19
+          },
+          {
+            "name": "board_draw",
+            "preview": false,
+            "bytes": 197
+          }
+        ],
+        "geometry": {
+          "Source": {
+            "body": [
+              67.68,
+              158.48,
+              365.8,
+              153
+            ],
+            "title": [
+              67.18,
+              130.98,
+              51.7,
+              24
+            ]
+          },
+          "Notes": {
+            "body": [
+              538.88,
+              158.48,
+              365.8,
+              153
+            ],
+            "title": [
+              538.38,
+              130.98,
+              45.41,
+              24
+            ]
+          },
+          "Downstream": {
+            "body": [
+              67.68,
+              432.08,
+              365.8,
+              153
+            ],
+            "title": [
+              67.18,
+              404.58,
+              82.77,
+              24
+            ]
+          }
+        },
+        "x": 170,
+        "y": 385
+      },
+      "after": {
+        "file": "4-after.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "spike_frame",
+            "preview": false,
+            "bytes": 249
+          }
+        ],
+        "geometry": {
+          "Source": {
+            "body": [
+              67.68,
+              158.48,
+              365.8,
+              153
+            ],
+            "title": [
+              67.18,
+              130.98,
+              51.7,
+              24
+            ]
+          },
+          "Notes": {
+            "body": [
+              538.88,
+              158.48,
+              365.8,
+              153
+            ],
+            "title": [
+              538.38,
+              130.98,
+              45.41,
+              24
+            ]
+          },
+          "Downstream": {
+            "body": [
+              67.68,
+              432.08,
+              365.8,
+              153
+            ],
+            "title": [
+              67.18,
+              404.58,
+              82.77,
+              24
+            ]
+          }
+        },
+        "x": 170,
+        "y": 385
+      }
+    },
+    {
+      "name": "Grow around content",
+      "before": {
+        "file": "5-before.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "board_draw",
+            "preview": false,
+            "bytes": 271
+          }
+        ],
+        "geometry": {
+          "Payload checklist": {
+            "body": [
+              129.63,
+              158.63,
+              481,
+              201
+            ],
+            "title": [
+              129.13,
+              131.13,
+              110.23,
+              24
+            ]
+          }
+        },
+        "w": 480,
+        "h": 200,
+        "bottomMargin": -210,
+        "rightMargin": -200
+      },
+      "after": {
+        "file": "5-after.png",
+        "writes": 1,
+        "calls": [
+          {
+            "name": "spike_frame",
+            "preview": true,
+            "bytes": 285
+          },
+          {
+            "name": "spike_frame",
+            "preview": false,
+            "bytes": 271
+          }
+        ],
+        "geometry": {
+          "Payload checklist": {
+            "body": [
+              129.63,
+              158.63,
+              721,
+              451
+            ],
+            "title": [
+              129.13,
+              131.13,
+              110.23,
+              24
+            ]
+          }
+        },
+        "w": 720,
+        "h": 450,
+        "bottomMargin": 40,
+        "rightMargin": 40
+      }
+    }
+  ],
+  "alternatives": [
+    {
+      "task": "reflow",
+      "candidate": false,
+      "calls": [
+        "frame_update",
+        "board_move"
+      ],
+      "writes": 2,
+      "finalY": [
+        0,
+        610,
+        970,
+        360
+      ]
+    },
+    {
+      "task": "fit",
+      "candidate": false,
+      "calls": [
+        {
+          "tool": "board_draw",
+          "preview": true
+        },
+        {
+          "tool": "frame_update",
+          "preview": false
+        },
+        {
+          "tool": "board_draw",
+          "preview": false
+        }
+      ],
+      "writes": 2,
+      "warnings": [
+        "outside-frame"
+      ],
+      "w": 720,
+      "h": 450
+    },
+    {
+      "task": "reflow",
+      "candidate": true,
+      "calls": [
+        "frame_update",
+        "board_layout"
+      ],
+      "writes": 2,
+      "finalY": [
+        0,
+        610,
+        970,
+        360
+      ]
+    }
+  ]
+}

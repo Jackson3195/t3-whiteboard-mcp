@@ -1,3 +1,4 @@
+import { intersects, obstacles } from './placement.mjs';
 import { path } from '../shared/connectors.mjs';
 import { label } from '../shared/selection.mjs';
 import { overlaps, labelBox, boundLabelCenter } from './flow.mjs';
@@ -5,13 +6,18 @@ import { measurer } from './measure-text.mjs';
 
 // Inspect a staged batch in parent coordinates. No editor mutations or save.
 // A warning names the zero-based generated shapes so corrections can be local.
-export async function preflight(doc, panels, thread, ids, frameId) {
+export async function preflight(doc, panels, thread, ids, frameId, fit = false) {
   const frame = doc.records[frameId]?.props;
   const warnings = new Map();
   function warn(code, ...indices) {
     if (!warnings.has(code)) warnings.set(code, indices);
   }
   function checkFrame({ x, y, w, h }, i) {
+    if (fit && frame) {
+      frame.w = Math.max(frame.w, Math.ceil(x + w + 40));
+      frame.h = Math.max(frame.h, Math.ceil(y + h + 40));
+      if (Math.max(frame.w, frame.h) > 100000) throw new Error('Frame exceeds 100000 px. Split the content.');
+    }
     if (frame && (x < 0 || y < 0 || x + w > frame.w || y + h > frame.h)) warn('outside-frame', i);
   }
   const shapes = ids.map(id => doc.records[id]);
@@ -39,6 +45,12 @@ export async function preflight(doc, panels, thread, ids, frameId) {
     for (const other of cards) if (overlaps(card, other)) warn('overlap', other.i, i);
     cards.push(card);
     checkFrame(card, i);
+  }
+  if (fit) {
+    const existing = await obstacles(doc, frameId, doc.children(frameId), panels, thread, cards);
+    for (const card of cards) {
+      for (const [id, rect] of existing) if (intersects(card, rect)) warn('child-overlap', card.i, id);
+    }
   }
   const bound = new Map();
   for (const record of Object.values(doc.records)) {

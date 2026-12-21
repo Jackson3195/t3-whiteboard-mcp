@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core'
 import { BoardStore } from '../../server/store.mjs'
 import { session } from '../../server/session.mjs'
 import { startPanels } from '../../server/panel.mjs'
-import { draw, drawingItems } from '../../server/draw.mjs'
+import { appendItems, drawingItems } from '../../server/draw.mjs'
 import { schema, documentFor, validateReplacement } from '../../server/document.mjs'
 import { getIndexAbove } from '@tldraw/utils'
 import assert from 'node:assert/strict'
@@ -71,8 +71,8 @@ export function stage(ctx, {items, frame, x=0, y=0, decorate}, expectedRevision)
     doc.records[f.id]=f
   }
   const snapshot = {schema:schema.serialize(),store:doc.records}
-  const temp = {read:()=>({revision:expectedRevision,snapshot}),update:()=>({})}
-  const {shapeIds} = draw(temp,'lab',{boardId,expectedRevision,frameId,items:drawingItems.parse(items)})
+  // Controls intentionally construct unfitted geometry before validating it.
+  const shapeIds = appendItems(doc,frameId ?? pageId,drawingItems.parse(items))
   const shapes = shapeIds.map(id=>doc.records[id])
   decorate?.(shapes, doc.records)
   validateReplacement(snapshot)

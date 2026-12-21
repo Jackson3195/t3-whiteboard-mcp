@@ -1,3 +1,4 @@
+import { frameOrigin, anchorFor, beside, relativeSpec, planFrame, requirePlacement, frameRect } from './placement.mjs';
 import { codeFields, setCode } from './code.mjs';
 import { preflight } from './preflight.mjs';
 import { documentFor, schema } from './document.mjs';
@@ -175,7 +176,7 @@ export function appendItems(doc, parentId, items, existing) {
   return shapeIds;
 }
 
-export const frameSpec = z.strictObject({ name: label.max(120), ...origin, w: length, h: length });
+export const frameSpec = z.strictObject({ name: label.max(120), relative: relativeSpec, x: coord.optional(), y: coord.optional(), w: length, h: length });
 
 export function appendFrame(doc, pageId, { name, x, y, w, h }) {
   const frame = schema.types.shape.create({ type: 'frame', parentId: pageId,
@@ -186,18 +187,60 @@ export function appendFrame(doc, pageId, { name, x, y, w, h }) {
 }
 
 export function draw(store, thread, args, panels) {
-  const { items, frame } = args;
+  const { frame } = args;
   if (frame && args.frameId) throw new Error('Use either frame or frameId.');
   const doc = documentFor(store, thread, args);
-  const { pageId } = doc.target(args.pageId, args.frameId);
-  const frameId = frame ? appendFrame(doc, pageId, frame) : args.frameId;
+  const anchor = frame && anchorFor(doc, args.pageId, frame);
+  const { pageId } = doc.target(anchor?.parentId ?? args.pageId, args.frameId);
+  if (args.reflow && !args.frameId) throw new Error('Reflow needs an existing frameId.');
+  if (args.fit && !frame && !args.frameId) throw new Error('Fit needs a frame or frameId.');
+  if (frame && !anchor && (frame.x === undefined || frame.y === undefined)) {
+    return frameOrigin(doc, pageId, frame, panels, thread).then(origin =>
+      drawBatch(doc, pageId, { ...args, frame: { ...frame, ...origin } }, thread, panels, null, true));
+  }
+  return drawBatch(doc, pageId, args, thread, panels, anchor);
+}
+
+function drawBatch(doc, pageId, args, thread, panels, anchor, auto = false) {
+  const { items, frame } = args;
+  const frameId = frame ? appendFrame(doc, pageId, anchor ? { ...frame, x: 0, y: 0 } : frame) : args.frameId;
+  const container = doc.records[frameId];
+  const old = args.frameId && frameRect(container);
   const shapeIds = appendItems(doc, frameId ?? pageId, items);
   if (frame && shapeIds.length >= 500) throw new Error('Over 500 shapes including the frame.');
-  if (args.dryRun) {
-    if (items.some(i => i.type === 'sequence')) throw new Error('Use board_diagram for fitted sequences. Manual preflight cannot infer lifelines.');
-    return preflight(doc, panels, thread, shapeIds, frameId);
+  if (!container && !args.dryRun) return saveDraw(doc, pageId, frameId, shapeIds, args);
+  return finish();
+
+  async function finish() {
+    const fit = args.fit ?? (args.reflow || (!!container &&
+      (old || items.every(i => ['box', 'notes', 'code'].includes(i.type))) &&
+      shapeIds.some(id => {
+        const { type, x, y, props, meta } = doc.records[id];
+        return (type === 'note' || (type === 'geo' && !meta.whiteboardCode)) &&
+          (x < 0 || y < 0 || x + (props.w ?? 200) > container.props.w ||
+            y + (props.h ?? 200) + props.growY > container.props.h);
+      })));
+    if ((fit || args.dryRun) && items.some(i => i.type === 'sequence')) {
+      throw new Error('Use board_diagram for fitted sequences. Manual preflight cannot infer lifelines.');
+    }
+    const check = (fit || args.dryRun) ? await preflight(doc, panels, thread, shapeIds, frameId, fit) : null;
+    if (anchor) Object.assign(container, beside(anchor, frame.relative.side, container.props));
+    const plan = container && !auto ? await planFrame(doc, container, old, args.reflow, panels, thread, !!frame && !anchor)
+      : { issues: [], moves: [], frameBounds: container && frameRect(container) };
+    if (args.dryRun) {
+      doc.unchanged();
+      const warnings = new Set([...check.warnings, ...plan.issues.map(issue => issue.split(':')[0])]);
+      return { ...check, ...plan, warnings: [...warnings] };
+    }
+    if (fit) plan.issues.push(...check.warnings);
+    requirePlacement(plan);
+    const result = saveDraw(doc, pageId, frameId, shapeIds, args);
+    return fit || args.reflow || anchor ? { ...result, ...plan } : result;
   }
-  if (!args.summary) return { ...doc.commit(), pageId, frameId, shapeIds };
+}
+
+function saveDraw(doc, pageId, frameId, shapeIds, { frame, summary }) {
+  if (!summary) return { ...doc.commit(), pageId, frameId, shapeIds };
   // Use authored geometry only. Auto-sized text and labels need live
   // measurement, so these bounds must not be used as a clipping boundary.
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;

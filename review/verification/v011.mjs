@@ -13,9 +13,9 @@ const branch=graph('abcde',[['a','b'],['a','c'],['a','d'],['b','e'],['c','e'],['
 const parallel=graph('ab',[['a','b','One'],['a','b','Two']])
 const returns=graph('abcd',[['a','b'],['b','c'],['c','d'],['d','a','Restart'],['c','b','Retry']])
 
-async function diagram(ctx,{frame,...diagram}) {
+async function diagram(ctx,{frame,...diagram},position={x:0,y:0}) {
   const expectedRevision=ctx.read().revision
-  const result=await ctx.call('board_diagram',{expectedRevision,frame,diagram,x:0,y:0})
+  const result=await ctx.call('board_diagram',{expectedRevision,frame,diagram,...position})
   assert.equal(result.revision,expectedRevision+1)
   await ctx.paint()
   return result
@@ -141,7 +141,8 @@ function* permutations(keys){
 // indexes are intentionally excluded. Include routes as well as node ranks.
 async function fingerprint(ctx,keys) {
   const nodes=Object.fromEntries(keys.map(k=>[k,auth.nodes[k]]))
-  const {frameId}=await diagram(ctx,{...auth,nodes})
+  // Append each permutation to free space. Fingerprints use frame-local coordinates.
+  const {frameId}=await diagram(ctx,{...auth,nodes},{})
   const {snapshot}=ctx.read()
   const shapes=Object.values(snapshot.store).filter(s=>s.parentId===frameId)
   // Fixture labels are unique. Recover keys by label even if the compiler

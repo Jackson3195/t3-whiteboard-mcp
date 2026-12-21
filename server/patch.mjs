@@ -36,7 +36,7 @@ function place(cards, edges, added, right) {
   }
 }
 
-export async function patchFlow(doc, {frameId, pageId, patch, dryRun}, batch) {
+export async function patchFlow(doc, {frameId, pageId, patch, dryRun}, batch, placement) {
   const frame = doc.frame(frameId, true);
   const target = doc.target(pageId, frameId);
   const children = doc.children(frameId);
@@ -179,6 +179,7 @@ export async function patchFlow(doc, {frameId, pageId, patch, dryRun}, batch) {
     const items = added.map(c => ({...c,type:'box',nodeKey:c.key,color:c.geo === 'diamond' ? 'violet' : 'blue'}));
     appendItems(doc,frameId,[...items,...plan.items.slice(kept.length)],existing);
   }
+  if (placement) Object.assign(result, await placement(frame));
   if (dryRun) {
     doc.unchanged();
     return {...result,boardId:doc.boardId,revision:doc.revision,dryRun:true};

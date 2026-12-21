@@ -15,6 +15,14 @@ On v0.13+, use `board_read` with `view:"graph"` and a frameId for flow edits. Ed
 
 For longer work on an open board, add a short public `activity` label to the initial current frame or shapeIds read. Or send `board_activity` with boardId, state working, label and shapeIds (1–64) or zone {pageId,x,y,w,h}. Keep private reasoning and secrets out. Update the target when it changes and renew within 30 seconds. Finish with `board_activity` on the same board using state finish on success or clear on cancellation. For quick edits rely on automatic feedback. Leave the camera alone unless asked.
 
+On v0.14 a targeted read without a revision highlights the section for 12 seconds. For longer work keep declaring and renewing activity. Check `board_list` for `activitySubscribed`, `activityVisible` and `outdated`. If sent is zero or a read returns `activityDelivery`, use its reason and action. For an outdated viewer ask the user to save drafts and reload the browser tab once. Never reload over a draft.
+
+## Frame spacing
+
+On v0.14+, omit both x and y to append new page frames in `board_diagram`, `board_draw.frame` or `frame_create`. For manual placement allow at least 160 canvas pixels above each frame for its title. To repair a stack, use `board_layout` with `mode:"space-frames"` and the affected unrotated page frame IDs in `shapeIds`. Include lower frames that need to move. Preview if other content is nearby.
+
+Place beside a known page frame using `relative:{"anchor":"shape:id","side":"below"}` in `board_diagram`, `frame_create` or `board_draw.frame`. Other sides are above, leftOf and rightOf. Omit x and y. Use `fit:true` for manual framed batches. Preview growth near other frames with `dryRun:true`. When moving lower frames is intended, set `reflow:true` on frame_update, board_draw into a frame, a diagram patch or a code edit. Check moves and issues, then submit without dryRun. Keep unrelated columns fixed.
+
 ## Draw once
 
 For new diagrams call `board_diagram` with `boardId`, `expectedRevision`, `frame` (name) and one `diagram` object. Use revision 0 only for a missing board. Add `pageId` on multi-page boards. Omit x and y to append below existing content. If complex shapes need a panel and none is open, use `board_read` and choose a clear x and y.

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whiteboard v0.14 experiments</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,#20252e);font:14px/1.45 var(--font-sans,system-ui,sans-serif)}
+main{max-width:1000px;margin:auto}
+nav,.views{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+nav{border-bottom:1px solid var(--border,#d7dce2);padding-bottom:10px}
+button{background:transparent;color:inherit;border:1px solid transparent;border-radius:var(--radius,8px);padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+button:hover{background:var(--secondary,#eeeef6)}
+button:focus-visible{outline:2px solid var(--ring,#6044c5)}
+button[aria-pressed=true]{background:var(--primary,#49349e);color:var(--primary-foreground,white);font-weight:600}
+h2{font-size:17px;margin:13px 0 4px;letter-spacing:-.02em}
+p{margin:0 0 10px;color:var(--muted-foreground,#555e6c);min-height:3em}
+.views button{border:1px solid var(--border,#d7dce2);padding:4px 10px}
+.views small{margin-left:auto;font-size:12px;color:var(--muted-foreground,#555e6c)}
+section{margin-top:9px;border-radius:var(--radius,8px);overflow:hidden;border:1px solid var(--border,#d7dce2)}
+section.pair{display:grid;grid-template-columns:repeat(2,1fr);gap:2px}
+img{display:block;width:100%;height:auto}
+[hidden]{display:none}
+@media(max-width:530px){section.pair{grid-template-columns:1fr}button{padding:5px 7px}.views small{display:none}}
+</style>
+<main>
+<nav aria-label="Experiment"></nav>
+<div aria-live="polite"><h2></h2><p></p></div>
+<div class="views" aria-label="Screenshot comparison">
+<button>Before</button><button>After</button><button>Both</button>
+<small>v0.13 → v0.14 prototype</small>
+</div>
+<section aria-label="Captured whiteboard">
+<img hidden src="evidence/6-before.png" alt="before">
+<img hidden src="evidence/6-after.png" alt="after">
+<img hidden src="evidence/1-before.png" alt="before">
+<img hidden src="evidence/1-after.png" alt="after">
+<img hidden src="evidence/2-before.png" alt="before">
+<img hidden src="evidence/2-after.png" alt="after">
+<img hidden src="evidence/3-before.png" alt="before">
+<img hidden src="evidence/3-after.png" alt="after">
+<img hidden src="evidence/4-before.png" alt="before">
+<img hidden src="evidence/4-after.png" alt="after">
+<img hidden src="evidence/5-before.png" alt="before">
+<img hidden src="evidence/5-after.png" alt="after">
+</section>
+</main>
+<script>
+const cases=[
+  ['Agent presence','The active section lights up before the edit','At 900 ms after a read of Validate, v0.13 showed no marker. The prototype highlights Validate for up to 12 seconds. Both show “Updated” after the edit.'],
+  ['Spacing','The next title clears the previous frame','At 25% zoom the title overlapped by 17 screen pixels. Increasing the column gap from 32 to 160 canvas units left 15 pixels of clearance.'],
+  ['Reflow','Two frames move down together','Growing Compose caused a 42 px overlap. With reflow enabled, Validate and Deliver each moved down 250 canvas units. The separate column stayed put.'],
+  ['Collisions','The preview flags an occupied spot','The original preview returned no warning and the save covered existing code. The prototype reported frame-overlap and refused the save.'],
+  ['Placement','Same position in one call instead of two','Given the source ID, “below Source” replaces a lookup and coordinate calculation. Both placed Downstream at (170, 385). The screenshots are identical.'],
+  ['Fit','The frame grows to include the sticky and box','The original 480 × 200 frame clipped both additions. The prototype grew it to 720 × 450 in the same save, with 40 units of space on the right and bottom.']
+]
+const find=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s))
+let active=0,view=1
+function draw(){
+  const [name,heading,detail]=cases[active]
+  find('h2').textContent=heading
+  find('p').textContent=detail
+  all('nav button').forEach((btn,i)=>btn.setAttribute('aria-pressed',i===active))
+  all('.views button').forEach((btn,i)=>btn.setAttribute('aria-pressed',i===view))
+  find('section').classList.toggle('pair',view===2)
+  all('img').forEach((img,i)=>{
+    img.hidden=Math.floor(i/2)!==active || (view!==2 && i%2!==view)
+    img.alt=cases[Math.floor(i/2)][0]+(i%2?' after':' before')
+  })
+}
+cases.forEach(([label],i)=>{
+  const b=document.createElement('button')
+  b.textContent=label
+  b.onclick=()=>{active=i;draw()}
+  find('nav').append(b)
+})
+all('.views button').forEach((b,i)=>b.onclick=()=>{view=i;draw()})
+draw()
+</script>
+</html>

@@ -10,7 +10,7 @@ const measurement = z.strictObject({
 
 // Without a live panel only use saved boxes. In particular, auto-sized
 // text records store a placeholder width and cannot be positioned safely.
-function savedBox(shape) {
+export function savedBox(shape) {
   const { id, x, y, props, type } = shape;
   if (!shape.rotation) {
     if (type === 'note') return { x, y, w: 200 * props.scale, h: (200 + props.growY) * props.scale };
@@ -74,11 +74,11 @@ async function layout(store, thread, panels, args) {
 }
 
 export function registerLayout(tool, store, thread, panels, id) {
-  tool('board_layout', 'Arrange saved sibling shapeIds in order or arrange all direct children of frameId and fit that frame. Use rows to preserve existing row bands. Include connectors for flows. Layout separates parallel loose arrows and routes them around selected cards. A clean side panel measures labels, otherwise saved dimensions are used. dryRun previews updates without saving.', {
+  tool('board_layout', 'Arrange saved sibling shapeIds in order or arrange all direct children of frameId and fit that frame. Use space-frames on page frame shapeIds to open tight vertical gaps without realigning columns. Use rows to preserve existing row bands. Include connectors for flows. Layout separates parallel loose arrows and routes them around selected cards. A clean side panel measures labels, otherwise saved dimensions are used. dryRun previews updates without saving.', {
     boardId: id, expectedRevision: z.int().positive(), mode: z.enum(modes),
     shapeIds: z.array(id).min(1).max(500).optional(), frameId: id.optional(), panelId: id.optional(),
     columns: z.int().min(1).max(500).optional().describe('Grid only. Defaults to the square root rounded up.'),
-    gap: z.number().min(0).max(10000).optional().describe('Defaults to 32 px, or 96 with arrows.'),
+    gap: z.number().min(0).max(10000).optional().describe('Defaults to 160 px above frames, 32 otherwise or 96 with arrows.'),
     padding: z.number().min(0).max(10000).optional().describe('Frame inset, default 40 px.'),
     dryRun: z.boolean().optional(),
   }, args => layout(store, thread, panels, args), false);

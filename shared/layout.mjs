@@ -1,9 +1,10 @@
+import { frameGap, spaceFrames } from './frame-spacing.mjs';
 import { layers as rank } from './layers.mjs';
 import { path, routeConnectors } from './connectors.mjs';
 
 // The editor and MCP use the same deterministic planner. All coordinates are
 // relative to a single parent. The caller applies the plan as one change.
-export const modes = ['grid', 'row', 'column', 'rows', 'flow-right', 'flow-down'];
+export const modes = ['grid', 'row', 'column', 'rows', 'flow-right', 'flow-down', 'space-frames'];
 
 function inferTarget(nodes, x, y) {
   // board_draw makes loose arrows. Require a unique nearest card within
@@ -79,6 +80,10 @@ export function planLayout({ shapes, bindings, measurements, frame, mode, column
   if (shapes.some(s => s.parentId !== (frame?.id ?? shapes[0].parentId))) {
     throw new Error('Layout requires siblings in the same frame or page.');
   }
+  if (mode === 'space-frames') {
+    if (frame) throw new Error('Use shapeIds to space page frames.');
+    return spaceFrames(shapes, gap);
+  }
   const nodes = shapes.filter(s => s.type !== 'arrow').map(shape => {
     const original = measurements[shape.id];
     const { w, h, growY } = original;
@@ -87,6 +92,7 @@ export function planLayout({ shapes, bindings, measurements, frame, mode, column
   });
   if (!nodes.length) throw new Error('Select shapes to arrange along with their arrows.');
   const edges = connections(nodes, shapes.filter(s => s.type === 'arrow'), bindings);
+  const automaticGap = gap === undefined;
   gap ??= edges.length ? 96 : 32;
   if (edges.length && gap < 24) throw new Error('Allow at least 24 px between connected shapes.');
   const groups = bands(nodes, edges, mode, columns);
@@ -105,14 +111,21 @@ export function planLayout({ shapes, bindings, measurements, frame, mode, column
   const flow = mode.startsWith('flow-');
   const tracks = groups.map(row => row.map((n, i) =>
     flow || (mode === 'rows' && row.length === 1) ? n[across] : widths[i]));
-  const spans = tracks.map(track => track.reduce((a, b) => a + b) + gap * (track.length - 1));
+  // The next frame's title extends above its body. Only increase vertical
+  // spacing, including within a column of a left-to-right flow.
+  const before = node => automaticGap && node.shape.type === 'frame' ? frameGap : gap;
+  const trackGap = (row, i) => horizontal ? before(row[i]) : gap;
+  const spans = tracks.map((track, r) => track.reduce((sum, size, i) =>
+    sum + size + (i ? trackGap(groups[r], i) : 0), 0));
   const span = Math.max(...spans);
   let depth = 0;
   const updates = [];
   for (const [r, row] of groups.entries()) {
+    if (r) depth += horizontal ? gap : Math.max(...row.map(before));
     const height = Math.max(...row.map(n => n[down]));
     let offset = flow ? (span - spans[r]) / 2 : 0;
     for (const [i, node] of row.entries()) {
+      if (i) offset += trackGap(row, i);
       const { shape, original } = node;
       const u = offset + (mode === 'rows' ? 0 : (tracks[r][i] - node[across]) / 2);
       const v = depth + (mode === 'rows' ? 0 : (height - node[down]) / 2);
@@ -126,11 +139,10 @@ export function planLayout({ shapes, bindings, measurements, frame, mode, column
         update.props = { h: height, growY: 0 };
       }
       updates.push(update);
-      offset += tracks[r][i] + gap;
+      offset += tracks[r][i];
     }
-    depth += height + gap;
+    depth += height;
   }
-  depth -= gap;
   const routes = routeConnectors(nodes, edges);
   const center = n => ({ x:n.x+n.w/2, y:n.y+n.h/2 });
   const paths = [...routes], bends = [];
