@@ -1,5 +1,16 @@
 # Getting from a prompt to an editable whiteboard faster
 
+## v0.12 editing measurements
+
+`npm run benchmark:flow` now extends each login flow with a Lock account branch. It checks the original card records for changes and verifies all routes and labels in the panel. All 20 measured patches passed after one warmup. Each patch used one write and a known frame ID. Discovering an unknown node or frame can require an extra read.
+
+| Prepared request | Bytes excluding board ID | Median save | p95 save | Median through browser checks | p95 through checks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create login flow | 310 | 6.09 ms | 11.61 ms | 108.61 ms | 127.52 ms |
+| Add Lock account | 156 | 2.35 ms | 3.66 ms | 78.00 ms | 81.10 ms |
+
+These are different operations. The timings exclude model reasoning, panel launch and T3 docking. The earlier version had no equivalent in-place patch operation.
+
 ## v0.11 flowchart measurements
 
 Run `npm run build:editor` and `npm run benchmark:flow`. The [flow benchmark](flow-benchmark.mjs) uses 20 fresh disposable boards after one warmup. A prepared login request takes 310 UTF-8 JSON bytes excluding the board ID. Each trial makes a single revision, focuses the saved frame, reads the live DOM and checks text fit, bindings, paths and labels. A failed assertion stops the run.

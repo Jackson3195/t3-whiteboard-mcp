@@ -1,3 +1,4 @@
+import { validateCode } from './code.mjs';
 import { conflict } from './errors.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { createTLSchema } from '@tldraw/tlschema';
@@ -25,10 +26,16 @@ export function documentFor(store, thread, { boardId = 'default', expectedRevisi
     snapshot.schema = schema.serialize();
   }
   const index = indexDocument(snapshot);
+  function unchanged() {
+    store.requireClean?.(boardId);
+    const current = store.currentRevision(thread, boardId);
+    if (current !== revision) throw conflict(boardId, revision, current);
+    return { boardId, revision, unchanged: true };
+  }
   function commit() {
     return store.update(thread, { boardId, expectedRevision: revision, snapshot });
   }
-  return { boardId, revision, ...index, commit };
+  return { boardId, revision, ...index, commit, unchanged };
 }
 
 // tlschema validates only the rich text envelope. Check the nested TipTap
@@ -52,6 +59,7 @@ export function validateReplacement(snapshot) {
     throw new Error('Duplicate page index.');
   }
   for (const { id, type, props } of shapes) {
+    validateCode(records[id]);
     if (props.richText !== undefined && !validText(props.richText)) {
       throw new Error('Invalid rich text in ' + id);
     }

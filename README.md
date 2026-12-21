@@ -96,7 +96,7 @@ Ask the agent to open the board with ID `main` and name `Sketch`. Opening the sa
 | `board_open_inline` | Open the same editor in chat on hosts supporting MCP Apps. |
 | `board_list` | List IDs, names, current revisions and any connected side panels in this conversation. |
 | `board_read` | Read the latest snapshot by `boardId`, or pass a specific `revision`. Use `compact: true` for IDs, positions and labels. |
-| `board_diagram` | Fit flowcharts, steps, comparisons or a sequence with aligned notes inside a new frame in one revision. |
+| `board_diagram` | Fit flowcharts, steps, comparisons or a sequence with aligned notes inside a new frame or patch an existing flow in one revision. |
 | `board_draw` | Append editable text, boxes, arrows, sticky grids and sequence diagrams in one revision. |
 | `board_layout` | Arrange selected shapes or fit a frame around its arranged contents. Set `dryRun: true` to inspect the proposed changes. |
 | `board_edit` | Patch saved shapes by ID in one revision. Change labels, colors, sizes, box dimensions, dashes and unbound arrow endpoints. |
@@ -117,6 +117,37 @@ Writes commit before the server returns a new revision. After a conflict or lost
 The first open or save creates `~/.t3-whiteboards/boards.sqlite`. It keeps the current document and full revisions, including the last saved revision of existing Phase 2 boards. Binary files live separately under `~/.t3-whiteboards/assets/`, scoped to the thread and board. Snapshots are limited to 4 MiB of JSON and each asset to 3 MiB before base64 encoding. Node 22 may print an experimental SQLite warning to stderr.
 
 The installed desktop host accepts a 5 MiB app and 256 KiB messages from the iframe. The editor compresses larger documents, limits individual imports to 150 KiB, and reduces PNG resolution if needed. A save that still exceeds the message limit stays pending. The direct MCP storage limits above are larger.
+
+### Edit an existing flow in v0.12
+
+Use the frame ID from the creation receipt or `frame_list`. A filtered `board_read` with `frameId` returns the node keys, shape IDs and arrow bindings. Add a branch to that same frame with one `board_diagram` call. Substitute the saved revision and frame ID.
+
+```json
+{
+  "boardId": "default", "expectedRevision": 2, "frameId": "shape:loginFrame",
+  "patch": {
+    "addNodes": {"lock": "Lock account"},
+    "addEdges": [["failure", "lock", "Three attempts"]]
+  }
+}
+```
+
+- Node references accept a saved `nodeKey` or a direct child shape ID. Use IDs for older flows and copied nodes with ambiguous keys. Use `relabel: {"validate":"Account verified?"}` to refit a card. The default small sans font is required for refitting.
+- `removeEdges` takes arrow IDs. `removeNodes` takes node references and also deletes incident arrows and their bindings. Preview a patch with top-level `dryRun: true` for counts and proposed bounds. Submit it again without the flag to save. An identical addition or relabel with the current revision returns `unchanged: true`. Locked nodes still reject repeated additions. A stale revision always fails.
+- Patches preserve unrelated cards, styles, IDs and existing frame dimensions unless growth is needed. New cards extend the flow. Longer labels can grow their cards and reroute obstructed connectors. The planner refuses a blocked route instead of moving unrelated content. Use `board_layout` only when you intend to rearrange the whole selection.
+- Use unrotated rectangles, diamonds and fully bound arc arrows within one frame. A steps frame with these shapes also works. Move separate text annotations outside the frame before patching. Locked targets, links across the boundary, mixed content and unsaved work can block a patch. The resulting flow may contain up to 499 cards and arrows combined.
+
+### Editable source code in v0.12
+
+Click **Insert code block** in the whiteboard toolbar, paste the source and choose its language. Double-click an existing block to edit. Escape finishes editing. Click **Save** to persist. **Copy** uses the browser clipboard when available. Reload already-open tabs after saving to load the new renderer.
+
+For MCP, send a `board_draw` item with raw source, preserving indentation and newlines. A surrounding frame grows to the right and bottom as needed. Syntax colors are rendered offline by Prism. Code is displayed as text and never executed.
+
+```json
+{"type":"code","x":40,"y":40,"language":"typescript","filename":"notification.ts","lineNumbers":true,"highlightLines":[2],"code":"export interface Notification {\n  id: string;\n}"}
+```
+
+Use `board_read` with `type: "code"` for source and settings. Pass `shapeId` and the changed fields to `board_edit`. Line highlights start at 1. Supported languages are `typescript`, `javascript`, `python`, `sql`, `json`, `go`, `rust`, `bash`, `yaml` and `plaintext` (the MCP default). Split snippets over 32,000 UTF-16 units or 100,000 px on either axis. Blocks use a native rectangle with a monospace rich-text fallback. Code blocks ignore other shape styles. Ordinary text shapes are left unchanged.
 
 ### Flowcharts and checks in v0.11
 
@@ -190,7 +221,7 @@ Layout runs on request. Select a frame by its heading to arrange its direct chil
 | Grid | `grid` | Align columns and rows using the largest item in each. Choose the column count or leave it on Auto. |
 | Single row or column | `row`, `column` | Place items in one horizontal or vertical line. |
 | Align existing rows | `rows` | Preserve headings and rows with top edges within 12 px. Order cells left to right, align columns and grow rectangular boxes to the tallest cell in each row. |
-| Flow right or down | `flow-right`, `flow-down` | Follow directed arrows from sources to destinations and center branching layers. Requires an acyclic graph. |
+| Flow right or down | `flow-right`, `flow-down` | Follow directed arrows from sources to destinations and center branching layers. Retry loops are supported. Back edges do not affect layer order. |
 
 For example, ask “Arrange my selected stickies in three columns” or “Align the rows in the Review frame and fit it around the text.” A preview for a frame looks like this.
 

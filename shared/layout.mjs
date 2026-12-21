@@ -1,4 +1,5 @@
-import { routeConnectors } from './connectors.mjs';
+import { layers as rank } from './layers.mjs';
+import { path, routeConnectors } from './connectors.mjs';
 
 // The editor and MCP use the same deterministic planner. All coordinates are
 // relative to a single parent. The caller applies the plan as one change.
@@ -43,17 +44,12 @@ function connections(nodes, arrows, bindings) {
 
 function layers(nodes, edges) {
   if (!edges.length) throw new Error('Flow layout needs arrows. Use a row or column for unconnected shapes.');
-  const incoming = new Map(nodes.map(n => [n, 0]));
-  for (const { to } of edges) incoming.set(to, incoming.get(to) + 1);
-  const result = [];
-  while (incoming.size) {
-    const level = [...incoming.keys()].filter(n => !incoming.get(n));
-    if (!level.length) throw new Error('Flow layout needs an acyclic graph. Use a grid for cycles.');
-    result.push(level);
-    for (const n of level) incoming.delete(n);
-    for (const { from, to } of edges) if (level.includes(from)) incoming.set(to, incoming.get(to) - 1);
-  }
-  return result;
+  const cards = new Map(nodes.map(key => [key, {key, next:[], forward:[], rank:0}]));
+  // Z-order puts a return arrow before its entry edge in some frames.
+  // Follow the straight path first in a closed cycle, then its curved links.
+  const ordered = [...edges].sort((a,b) => Math.abs(a.arrow.props.bend) - Math.abs(b.arrow.props.bend));
+  const ranked = rank(cards, ordered.map(({from,to}) => [from,to]));
+  return ranked.map((_, i) => nodes.filter(n => cards.get(n).rank === i));
 }
 
 function bands(nodes, edges, mode, columns) {
@@ -136,10 +132,32 @@ export function planLayout({ shapes, bindings, measurements, frame, mode, column
   }
   depth -= gap;
   const routes = routeConnectors(nodes, edges);
-  const left = Math.min(originX, ...routes.map(r => r.left));
-  const top = Math.min(originY, ...routes.map(r => r.top));
-  const right = Math.max(originX + (horizontal ? depth : span), ...routes.map(r => r.right));
-  const bottom = Math.max(originY + (horizontal ? span : depth), ...routes.map(r => r.bottom));
+  const center = n => ({ x:n.x+n.w/2, y:n.y+n.h/2 });
+  const paths = [...routes], bends = [];
+  for (const {bound,arrow,from,to} of edges) {
+    if (!bound || arrow.props.kind !== 'arc') continue;
+    const start = center(from), end = center(to);
+    const bend = arrow.props.bend;
+    let curve = path(start,end,bend);
+    // Changing direction can move a return edge to the inside of a loop.
+    // Keep both bindings and try the opposite side before widening the arc.
+    if (flow && (horizontal ? from.x >= to.x : from.y >= to.y)) {
+      const obstructed = c => nodes.some(n => n !== from && n !== to && c.hits(n,18));
+      const opposed = !bend && edges.some(e => e.from === to && e.to === from && !e.arrow.props.bend);
+      if (opposed || obstructed(curve)) {
+        const candidates = bend ? [-bend] : [];
+        for (let i=1; i<=64; i++) candidates.push(i*40,-i*40);
+        curve = candidates.map(b => path(start,end,b)).find(c => !obstructed(c));
+        if (!curve) throw new Error('Cannot route the return arrow. Increase the layout gap.');
+        bends.push({ id:arrow.id, type:'arrow', props:{bend:curve.bend} });
+      }
+    }
+    paths.push(curve);
+  }
+  const left = Math.min(originX, ...paths.map(r => r.left));
+  const top = Math.min(originY, ...paths.map(r => r.top));
+  const right = Math.max(originX + (horizontal ? depth : span), ...paths.map(r => r.right));
+  const bottom = Math.max(originY + (horizontal ? span : depth), ...paths.map(r => r.bottom));
   for (const { arrow, start, end, bend } of routes) {
     const update = { id: arrow.id, type: 'arrow', x: start.x, y: start.y,
       props: { start: { x: 0, y: 0 }, end: { x: end.x - start.x, y: end.y - start.y }, bend } };
@@ -155,6 +173,7 @@ export function planLayout({ shapes, bindings, measurements, frame, mode, column
       update.y += originY - top;
     }
   }
+  updates.push(...bends);
   const bounds = { x: frame ? padding : left, y: frame ? padding : top, w: right - left, h: bottom - top };
   if (frame) updates.push({ id: frame.id, type: 'frame',
     props: { w: bounds.w + 2 * padding, h: bounds.h + 2 * padding } });

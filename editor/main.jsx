@@ -1,9 +1,10 @@
+import { addCode } from './code.jsx';
 import { selectionContext } from '../shared/selection.mjs';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Tldraw, getSnapshot, react } from 'tldraw';
 import { getAssetUrls } from '@tldraw/assets/selfHosted.js';
-import { ArrowDownToLine, ArrowDown, ArrowRight, Columns3, LayoutGrid, Rows3, TableRowsSplit, Check, ChevronDown, Copy, Expand, History, Minimize, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { CodeXml, ArrowDownToLine, ArrowDown, ArrowRight, Columns3, LayoutGrid, Rows3, TableRowsSplit, Check, ChevronDown, Copy, Expand, History, Minimize, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { shapeUtils } from './frames.js';
 import { arrangeSelection } from './layout.js';
 import { app, inPanel, boardAssets, call, exportImage, saveDocument, unpack } from './bridge.js';
@@ -256,6 +257,7 @@ function Workspace({ initial }) {
       <span role="status" className={dirty ? 'pending' : ''}>{status} {board && <small>· v{board.revision}</small>}</span>
       {newer && <button disabled={busy} onClick={() => dirty ? setPanel('discard') : reload()}>New version · Reload</button>}
       <div className="actions">
+        <Icon title="Insert code block" disabled={!editor || busy} onClick={() => addCode(editor)}><CodeXml/></Icon>
         <Icon title="Reload" disabled={busy} onClick={() => dirty ? setPanel('discard') : reload()}><RefreshCw/></Icon>
         <Icon title="Revision history" disabled={!board || busy} onClick={() => run(() => menu('history'))}><History/></Icon>
         <Icon title={selection.length ? 'Export selection' : 'Export PNG'} disabled={!editor || busy}

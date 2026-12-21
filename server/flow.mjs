@@ -1,3 +1,4 @@
+import { layers } from '../shared/layers.mjs';
 import { z } from 'zod';
 import { path } from '../shared/connectors.mjs';
 import { problem } from './errors.mjs';
@@ -48,40 +49,6 @@ export function boundLabelCenter(curve, from, to) {
   return at((edge(from, -1) + edge(to, 1) - 12) / 2);
 }
 
-// Preserve edge order for branches and entry points into closed loops.
-// Only DFS back edges are excluded from ranking. Every edge is still drawn.
-function layers(cards, edges) {
-  const incoming = new Set();
-  for (const [from, to] of edges) {
-    if (from === to || !cards.has(from) || !cards.has(to)) {
-      throw new Error('Each edge must name two different nodes. Check ' + from + ' → ' + to);
-    }
-    cards.get(from).next.push(cards.get(to));
-    incoming.add(to);
-  }
-  const active = new Set(), seen = new Set(), order = [];
-  function visit(card) {
-    if (seen.has(card)) return;
-    seen.add(card);
-    active.add(card);
-    for (const child of card.next) {
-      if (active.has(child)) continue;
-      card.forward.push(child);
-      visit(child);
-    }
-    active.delete(card);
-    order.push(card);
-  }
-  for (const card of cards.values()) if (!incoming.has(card.key)) visit(card);
-  for (const [from] of edges) visit(cards.get(from));
-  for (const card of order.reverse()) {
-    for (const child of card.forward) child.rank = Math.max(child.rank, card.rank + 1);
-  }
-  const rows = [];
-  for (const card of seen) (rows[card.rank] ??= []).push(card);
-  return rows;
-}
-
 function arrange(rows, right, gap) {
   const [x, y, w, h] = right ? ['y', 'x', 'h', 'w'] : ['x', 'y', 'w', 'h'];
   let top = 0;
@@ -100,11 +67,14 @@ function arrange(rows, right, gap) {
   }
 }
 
-function route(cards, edges, sizes) {
+export function route(cards, edges, sizes, fixed) {
   const used = [], items = [], boxes = [...cards.values()];
   let left = Math.min(...boxes.map(c => c.x)), top = Math.min(...boxes.map(c => c.y));
   let right = Math.max(...boxes.map(c => c.x + c.w)), bottom = Math.max(...boxes.map(c => c.y + c.h));
-  for (const [i, [from, to, text]] of edges.entries()) {
+  const order = [...edges.keys()];
+  if (fixed) order.sort((a,b) => Number(fixed.has(b)) - Number(fixed.has(a)));
+  for (const i of order) {
+    const [from,to,text] = edges[i];
     const a = cards.get(from), b = cards.get(to);
     const start = center(a), end = center(b);
     let found = false;
@@ -112,18 +82,20 @@ function route(cards, edges, sizes) {
     // the resulting shift of the rendered label along the arc.
     const size = sizes[i];
     const limit = Math.max(right - left, bottom - top, 512);
-    for (let step = 0; step < 128; step++) {
+    const reserved = fixed?.has(i);
+    for (let step = 0; step < (reserved ? 1 : 128); step++) {
       const amount = Math.ceil(step / 2) * Math.max(40, limit / 48);
-      const bend = step % 2 ? amount : -amount;
+      const bend = reserved ? fixed.get(i) : step % 2 ? amount : -amount;
       const curve = path(start, end, bend);
-      if (boxes.some(c => c !== a && c !== b && curve.hits(c, 18))) continue;
+      if (boxes.some(c => (!reserved || c.changed) && c !== a && c !== b && curve.hits(c, 18))) continue;
       const label = text ? labelBox(boundLabelCenter(curve, a, b), size, 18) : null;
-      if (label && boxes.some(c => overlaps(label, c))) continue;
-      if (used.some(u => (u.label && curve.hits(u.label, 4)) ||
+      if (label && boxes.some(c => (!reserved || c.changed) && overlaps(label, c))) continue;
+      if (fixed && !reserved && Math.min(curve.left, curve.top, label?.x ?? Infinity, label?.y ?? Infinity) < 6) continue;
+      if (!reserved && used.some(u => (u.label && curve.hits(u.label, 4)) ||
           (label && (u.curve.hits(label, 4) || (u.label && overlaps(u.label, label)))) ||
           Math.hypot(u.curve.middle.x - curve.middle.x, u.curve.middle.y - curve.middle.y) < 32)) continue;
       used.push({ curve, label });
-      items.push({ type: 'connector', from, to, text, bend });
+      items[i] = { type: 'connector', from, to, text, bend };
       left = Math.min(left, curve.left, label?.x ?? Infinity);
       top = Math.min(top, curve.top, label?.y ?? Infinity);
       right = Math.max(right, curve.right, label ? label.x + label.w : -Infinity);
@@ -133,10 +105,11 @@ function route(cards, edges, sizes) {
     }
     if (!found) return;
   }
+  if (fixed) return { items, right, bottom };
   return {
     frame: { w: Math.ceil(right - left) + 96, h: Math.ceil(bottom - top) + 96 },
     items: [...boxes.map(({ key, text, geo, x, y, w, h }) => ({
-      type: 'box', key, text, geo, x: x - left + 48, y: y - top + 48, w, h,
+      type: 'box', key, nodeKey: key, text, geo, x: x - left + 48, y: y - top + 48, w, h,
       color: geo === 'diamond' ? 'violet' : 'blue',
     })), ...items],
   };
@@ -145,7 +118,7 @@ function route(cards, edges, sizes) {
 // A geo label wraps at its bounding box, which is too wide for the
 // sloping sides. Insert paragraph breaks before measuring long questions.
 // Only break at spaces, preserving existing lines and unbroken identifiers.
-function wrapDecision(text) {
+export function wrapDecision(text) {
   return text.split('\n').map(line => {
     if (line.length <= 68) return line;
     const lines = [];
@@ -171,22 +144,7 @@ export async function planFlow({ nodes, edges, direction }, batch) {
     return [key, { key, text, geo: n.shape ?? 'rectangle', next: [], forward: [], rank: 0, lane: 0 }];
   }));
   const rows = layers(cards, edges);
-  const metrics = await batch([
-    ...[...cards.values()].map(c => ({ text: c.text, size: 18, width: c.geo === 'diamond' ? undefined : 360 })),
-    ...edges.map(e => ({ text: e[2] ?? ' ', size: 20 })),
-  ]);
-  for (const [i, card] of [...cards.values()].entries()) {
-    const { w, h } = metrics[i];
-    if (card.geo === 'diamond') {
-      // The inscribed label rectangle must satisfy textW/W + textH/H < 1.
-      card.w = Math.max(240, Math.ceil((w + 24) * 1.6));
-      card.h = Math.max(156, (h + 24) * 3);
-    } else {
-      card.w = Math.max(216, Math.min(408, w + 48));
-      card.h = Math.max(80, h + 48);
-    }
-  }
-  const sizes = metrics.slice(keys.length);
+  const sizes = await fitCards([...cards.values()], edges, batch);
   const right = direction === 'right';
   for (const [i, [from, to, text]] of edges.entries()) {
     if (!text) continue;
@@ -204,4 +162,23 @@ export async function planFlow({ nodes, edges, direction }, batch) {
   }
   throw problem('ROUTE_BLOCKED', 'Cannot separate all connectors and labels.',
     'Try the other direction, shorten edge labels or split the graph.');
+}
+
+export async function fitCards(cards, edges, batch) {
+  const metrics = await batch([
+    ...cards.map(c => ({ text: c.text, size: 18, width: c.geo === 'diamond' ? undefined : 360 })),
+    ...edges.map(e => ({ text: e[2] ?? ' ', size: 20 })),
+  ]);
+  for (const [i, card] of cards.entries()) {
+    const { w, h } = metrics[i];
+    if (card.geo === 'diamond') {
+      // The inscribed label rectangle must satisfy textW/W + textH/H < 1.
+      card.w = Math.max(240, Math.ceil((w + 24) * 1.6));
+      card.h = Math.max(156, (h + 24) * 3);
+    } else {
+      card.w = Math.max(216, Math.min(408, w + 48));
+      card.h = Math.max(80, h + 48);
+    }
+  }
+  return metrics.slice(cards.length);
 }

@@ -1,3 +1,4 @@
+import { codeOptions } from './code.mjs';
 // Both the inline host and sidebar receive the same bounded selection payload.
 export function label(shape) {
   // Keep older, partially malformed snapshots readable in compact mode.
@@ -21,7 +22,7 @@ export function selectionContext(ids, getShape) {
     if (!shape) return { id };
     let parent = getShape(shape.parentId);
     while (parent?.type === 'group') parent = getShape(parent.parentId);
-    return { id, type: shape.type, text: (shape.props.name || label(shape)).slice(0, 120) || undefined,
+    return { id, type: codeOptions(shape) ? 'code' : shape.type, nodeKey: shape.meta?.whiteboardNode, text: (shape.props.name || label(shape)).slice(0, 120) || undefined,
       color: shape.props.color, parentId: shape.parentId,
       frame: parent?.type === 'frame' ? parent.props.name.slice(0, 120) : undefined };
   }) : undefined;

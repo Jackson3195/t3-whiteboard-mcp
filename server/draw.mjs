@@ -1,7 +1,8 @@
+import { codeFields, setCode } from './code.mjs';
 import { preflight } from './preflight.mjs';
 import { documentFor, schema } from './document.mjs';
 import { DefaultColorStyle, toRichText } from '@tldraw/tlschema';
-import { getIndexAbove } from '@tldraw/utils';
+import { getIndexAbove, getIndicesBetween, getIndicesAbove } from '@tldraw/utils';
 import { z } from 'zod';
 
 const coord = z.number().min(-1e7).max(1e7);
@@ -16,6 +17,7 @@ const message = z.strictObject({
 });
 
 export const drawingItems = z.array(z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('code'), ...origin, ...codeFields }),
   z.strictObject({ type: z.literal('text'), ...origin, text: label, color: color.optional(),
     size: z.enum(['s', 'm', 'l', 'xl']).optional() }),
   z.strictObject({ type: z.literal('connector'), from: key, to: key,
@@ -62,8 +64,8 @@ function sequence({ x, y, participants, phases }, box, arrow) {
 }
 
 // Build document records only. The editor and its browser dependencies stay out of the server.
-export function appendItems(doc, parentId, items) {
-  const boxes = new Map();
+export function appendItems(doc, parentId, items, existing) {
+  const boxes = new Map(existing);
   const connectors = [];
   let index = doc.children(parentId).at(-1)?.index ?? 'a0';
   const shapeIds = [];
@@ -94,6 +96,11 @@ export function appendItems(doc, parentId, items) {
   for (const item of items) {
     const { x, y, text, color } = item;
     switch (item.type) {
+      case 'code': {
+        const { type, x, y, code, ...options } = item;
+        setCode(doc, box(x, y, 340, 100, '', 'black'), code, options);
+        break;
+      }
       case 'text':
         add('text', x, y, text, color ?? 'black', {
           size: item.size ?? 'm', scale: 1, autoSize: true, w: 8, textAlign: 'start',
@@ -104,6 +111,7 @@ export function appendItems(doc, parentId, items) {
         break;
       case 'box': {
         const card = box(x, y, item.w, item.h, text, color, item.geo);
+        if (item.nodeKey) card.meta.whiteboardNode = item.nodeKey;
         if (item.key) {
           if (boxes.has(item.key)) throw new Error('Duplicate box key: ' + item.key);
           boxes.set(item.key, card);
@@ -142,6 +150,18 @@ export function appendItems(doc, parentId, items) {
     const higher = a.index > b.index ? a.id : b.id;
     if (!above.has(higher)) above.set(higher, []);
     above.get(higher).push(edge.id);
+  }
+  if (existing) {
+    // Patches must leave all prior sibling indices intact. Allocate a run
+    // immediately above each target, before any existing arrow or card.
+    const siblings = [...doc.children(parentId).filter(s => doc.records[s.id]), ...cards.map(id => doc.records[id])];
+    for (const [id, edges] of above) {
+      const i = siblings.findIndex(s => s.id === id);
+      const start = siblings[i].index, end = siblings[i+1]?.index;
+      const indices = end ? getIndicesBetween(start,end,edges.length) : getIndicesAbove(start,edges.length);
+      edges.forEach((edge,j) => { doc.records[edge].index = indices[j]; });
+    }
+    return shapeIds;
   }
   if (connectors.length) {
     const slots = shapeIds.map(id => doc.records[id].index);

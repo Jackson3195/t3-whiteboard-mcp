@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { modes, planLayout } from '../shared/layout.mjs';
 import { documentFor, schema } from './document.mjs';
@@ -58,15 +59,18 @@ async function layout(store, thread, panels, args) {
   }
   const bindings = Object.values(doc.records).filter(b => b.typeName === 'binding');
   const { bounds, updates } = planLayout({ shapes, bindings, measurements, frame, mode, columns, gap, padding });
+  let changed = false;
   for (const { id, props, ...fields } of updates) {
     const shape = doc.shape(id, true);
+    changed ||= Object.entries(fields).some(([k,v]) => !isDeepStrictEqual(shape[k],v)) ||
+      Object.entries(props ?? {}).some(([k,v]) => !isDeepStrictEqual(shape.props[k],v));
     Object.assign(shape, fields);
     Object.assign(shape.props, props);
     schema.types.shape.validate(shape);
   }
   const details = { mode, shapeIds: ids, bounds, frameId, measurement: usePanel ? 'panel' : 'saved' };
   if (args.dryRun) return { boardId, revision: doc.revision, ...details, dryRun: true, updates };
-  return { ...doc.commit(), ...details };
+  return { ...(changed ? doc.commit() : doc.unchanged()), ...details };
 }
 
 export function registerLayout(tool, store, thread, panels, id) {

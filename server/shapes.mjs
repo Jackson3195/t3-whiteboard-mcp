@@ -1,3 +1,7 @@
+import { codeChanges, setCode } from './code.mjs';
+import { codeOptions } from '../shared/code.mjs';
+import { label } from '../shared/selection.mjs';
+import { isDeepStrictEqual } from 'node:util';
 import { DefaultColorStyle, DefaultSizeStyle, toRichText } from '@tldraw/tlschema';
 import { z } from 'zod';
 import { documentFor, schema } from './document.mjs';
@@ -27,6 +31,7 @@ function endpoint(shape, terminal, x, y, bindings) {
 function edit(doc, changes) {
   const shapeIds = changes.map(c => c.shapeId);
   distinct(shapeIds);
+  const originals = shapeIds.map(id => structuredClone(doc.shape(id, true)));
   const bindings = new Map();
   for (const b of Object.values(doc.records)) {
     if (b.typeName !== 'binding') continue;
@@ -37,6 +42,14 @@ function edit(doc, changes) {
     const shape = doc.shape(shapeId, true);
     const { props, type } = shape;
     if (!Object.keys(patch).length) throw new Error('No changes supplied for ' + shapeId);
+    if (codeOptions(shape)) {
+      const { code = label(shape), ...options } = patch;
+      if (Object.keys(options).some(k => !(k in codeChanges))) throw new Error('Use code, language, filename, lineNumbers or highlightLines.');
+      setCode(doc, shape, code, { ...codeOptions(shape), ...options });
+      schema.types.shape.validate(shape);
+      continue;
+    }
+    if (Object.keys(patch).some(k => k in codeChanges)) throw new Error('Code settings require a code block.');
     if (type === 'frame') throw new Error('Use frame_update for ' + shapeId);
     const { text, color, size, w, h, dashed, x1, y1, x2, y2 } = patch;
     const endpoints = [x1, y1, x2, y2].some(v => v !== undefined);
@@ -74,7 +87,8 @@ function edit(doc, changes) {
     }
     schema.types.shape.validate(shape);
   }
-  return { ...doc.commit(), shapeIds };
+  const same = originals.every(s => isDeepStrictEqual(s, doc.records[s.id]));
+  return { ...(same ? doc.unchanged() : doc.commit()), shapeIds };
 }
 
 function remove(doc, shapeIds) {
@@ -119,7 +133,7 @@ export function registerShapes(tool, store, thread, panels, id) {
   tool('board_edit', 'Edit saved shapes in place in one revision. One change per shapeId. Use frame_update for frames and board_move to reposition. Arrow endpoints are unbound pairs x1,y1 or x2,y2 in parent coordinates.', {
     ...write,
     changes: z.array(z.strictObject({
-      shapeId: id,
+      shapeId: id, ...codeChanges,
       text: z.string().max(2000).optional().describe('Replace the entire note, text, geo or arrow label with plain text.'),
       color: z.enum(DefaultColorStyle.values).optional(),
       size: z.enum(DefaultSizeStyle.values).optional(),

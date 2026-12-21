@@ -16,13 +16,13 @@ export async function preflight(doc, panels, thread, ids, frameId) {
   }
   const shapes = ids.map(id => doc.records[id]);
   const requests = shapes.map(s => {
-    const text = label(s) || ' ';
+    const text = s.meta.whiteboardCode ? ' ' : label(s) || ' ';
     if (s.type === 'text') return { text, size: { s: 18, m: 24, l: 36, xl: 44 }[s.props.size] };
     if (s.type === 'arrow') return { text, size: 20 };
     if (s.props.geo === 'diamond') return { text, size: 18 };
     return { text, size: 18, width: Math.max(1, (s.props.w ?? 200) - 32) };
   });
-  const sizes = await measurer(panels, thread, doc)(requests);
+  const sizes = shapes.every(s => s.meta.whiteboardCode) ? [] : await measurer(panels, thread, doc)(requests);
   const cards = [], labels = [], suggestedNoteHeights = {};
   for (const [i, s] of shapes.entries()) {
     if (s.type === 'arrow') continue;
@@ -34,7 +34,7 @@ export async function preflight(doc, panels, thread, ids, frameId) {
       suggestedNoteHeights[i] = size.h + 48;
     }
     const card = { i, geo: p.geo, x: s.x, y: s.y, w, h, id: s.id };
-    if (s.type === 'geo' && label(s) && (p.geo === 'diamond'
+    if (s.type === 'geo' && !s.meta.whiteboardCode && label(s) && (p.geo === 'diamond'
       ? size.w / w + size.h / h >= 1 : size.h + 32 > h || w <= 32)) warn('possible-text-clip', i);
     for (const other of cards) if (overlaps(card, other)) warn('overlap', other.i, i);
     cards.push(card);

@@ -4,7 +4,7 @@ import { panelApp } from './panel.js';
 
 export const inPanel = document.documentElement.hasAttribute('data-panel');
 export const app = inPanel ? panelApp() : new App(
-  { name: 'Whiteboard', version: '0.11.0' },
+  { name: 'Whiteboard', version: '0.12.0' },
   { availableDisplayModes: ['inline', 'fullscreen'] },
   { autoResize: false }
 );

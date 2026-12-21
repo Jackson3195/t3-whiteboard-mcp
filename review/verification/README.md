@@ -11,9 +11,10 @@ npm run build:editor
 node --test --test-concurrency=1 --test-name-pattern='^control' review/verification/v0*.mjs
 node --test review/verification/v010.mjs
 node --test review/verification/v011.mjs
+node --test test/v012.test.mjs review/verification/v012.mjs
 ```
 
-Each command is independent. A failing assertion exits nonzero. Both suites must pass. Run `npm run test:diagram` to build the panel and run both with the diagram server tests. Both are outside the server test glob. To run a specific check, for example, use `node --test --test-name-pattern='10[.]4' review/verification/v010.mjs`. Failing browser cases save a screenshot in `.build/verification/` under the fixture name. Running the same fixture again removes that screenshot.
+Each command is independent. A failing assertion exits nonzero. All suites must pass. Run `npm run test:diagram` to build the panel and run all three with the diagram server tests. The browser suites are outside the server test glob. To run a specific check, for example, use `node --test --test-name-pattern='10[.]4' review/verification/v010.mjs`. Failing browser cases save a screenshot in `.build/verification/` under the fixture name. Running the same fixture again removes that screenshot.
 
 ## What counts as fixed
 
@@ -58,3 +59,13 @@ The old stacking-order control deliberately disables normalization. It must repr
 ## Limits
 
 The browser fixtures cover axis-aligned cards and the current tldraw SVG and text markup. They do not establish correctness for arbitrary rotations, custom shapes, every possible graph, device or screen size. The focus checks cover visibility rather than a minimum comfortable reading size. Numbered layout cases inspect both initial display and reload when initial assertions pass. The validator and node-order checks run directly on their respective outputs.
+
+## v0.12
+
+- 12.1 adds a branch and a return edge. Verify exact endpoints, fit, routes and a clean panel before and after reload.
+- 12.2 refits a decision that would obstruct the existing Retry curve. Check all rendered lines, labels and paths after rerouting.
+- 12.3 renders TypeScript with a literal script tag in a comment, checks token colors, highlighted lines, PNG download and exact clipboard source, then edits and reloads.
+- 12.4 creates code from the toolbar and switches all supported languages before saving.
+- 12.5 checks that Retry stays clear of every unrelated card in both flow directions and that the login step stays first.
+- 12.6 tries the ellipse style on a code block and verifies that it still saves and reloads as a rectangular code block.
+- The server suite checks dry runs, stable existing records, removal, old shape IDs, copied keys, locks, conflicts, drafts during measurement, cross-frame bindings and blocked fits.

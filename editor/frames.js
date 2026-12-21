@@ -1,9 +1,10 @@
+import { CodeGeoUtil } from './code.jsx';
 import { focusFrame } from './focus.js';
 import { measureText } from '../shared/measure-text.mjs';
 import { FrameShapeUtil } from 'tldraw';
 import { loadLayoutFonts, measureShape } from './layout.js';
 
-export const shapeUtils = [FrameShapeUtil.configure({ showColors: true })];
+export const shapeUtils = [FrameShapeUtil.configure({ showColors: true }), CodeGeoUtil];
 
 // A revision notification and the next camera command can arrive in the same
 // tick. Join the normal React sync path instead of loading a second snapshot.

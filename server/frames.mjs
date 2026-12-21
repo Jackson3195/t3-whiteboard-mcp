@@ -22,7 +22,7 @@ function list(doc, pageId) {
 
 // tldraw can change an arrow's parent or z-order when a bound target moves
 // between containers. Only accept complete, stable sets of bindings.
-function checkBindings(doc, roots, removedId) {
+export function checkBindings(doc, roots, removedId) {
   const inside = new Set(roots.map(s => s.id));
   for (const id of inside) for (const child of doc.children(id)) inside.add(child.id);
   const arrows = new Map();

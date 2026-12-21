@@ -1,3 +1,4 @@
+import { patchSpec, patchFlow } from './patch.mjs';
 import { flow, planFlow } from './flow.mjs';
 import { z } from 'zod';
 import { documentFor } from './document.mjs';
@@ -134,11 +135,18 @@ async function planSequence({ participants, workstreams, phases }, batch) {
 }
 
 export function registerDiagram(tool, store, thread, panels, id) {
-  tool('board_diagram', 'Make a fitted frame in one save. Use {nodes,edges} for directed flowcharts, {steps:[...]}, {columns,rows,arrows:true} or {participants,workstreams,phases}. Steps and row arrows stay attached. Omit x and y to append below measured content. A live panel can measure complex shapes. Revision 0 creates a missing board.', {
+  tool('board_diagram', 'Create with frame + diagram, or edit a flow in place with frameId + patch (dryRun optional). Reference nodes by saved key or shape ID, remove edges by arrow ID. Use {nodes,edges} for directed flowcharts, {steps:[...]}, {columns,rows,arrows:true} or {participants,workstreams,phases}. Steps and row arrows stay attached. Omit x and y to append below measured content. A live panel can measure complex shapes. Revision 0 creates a missing board.', {
     boardId: id.optional(), expectedRevision: z.int().nonnegative(), pageId: id.optional(),
-    frame: label.max(120), x: coord, y: coord, diagram,
+    frame: label.max(120).optional(), x: coord, y: coord, diagram: diagram.optional(),
+    frameId: id.optional(), patch: patchSpec.optional(), dryRun: z.boolean().optional(),
   }, async args => {
     const doc = documentFor(store, thread, args);
+    if (args.patch || args.frameId) {
+      if (!args.patch || !args.frameId || !args.expectedRevision || args.diagram || args.frame ||
+          args.x !== undefined || args.y !== undefined) throw new Error('Use frameId, patch and the saved revision only.');
+      return patchFlow(doc, args, measurer(panels, thread, doc));
+    }
+    if (!args.frame || !args.diagram || args.dryRun) throw new Error('Creation requires frame and diagram. dryRun is for patches.');
     const { pageId } = doc.target(args.pageId);
     const obstacles = doc.children(pageId);
     const automatic = args.x === undefined && args.y === undefined;
@@ -175,6 +183,7 @@ export function registerDiagram(tool, store, thread, panels, id) {
     if (w > 1e5 || h > 1e5) throw new Error('Diagram exceeds 100000 px. Split the diagram.');
     const bounds = { x: args.x ?? 0, y, w, h };
     const frameId = appendFrame(doc, pageId, { name: args.frame, ...bounds });
+    if ('nodes' in spec) doc.records[frameId].meta.whiteboardDirection = spec.direction;
     const ids = appendItems(doc, frameId, plan.items);
     return { ...doc.commit(), pageId, frameId, bounds, created: ids.length + 1 };
   }, false);

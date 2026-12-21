@@ -1,6 +1,6 @@
 ---
 name: whiteboard-drawing
-description: Draw and organize editable diagrams, flows, frames and sticky-note plans on a T3 Code tldraw whiteboard using the whiteboards MCP. Use for opening a board, automatic layout, fitting frames around text, fixing clipped labels, framing a selection or focusing a diagram. Skip for tldraw application development, Mermaid output and standalone images.
+description: Draw and organize editable code blocks, diagrams, flows, frames and sticky-note plans on a T3 Code tldraw whiteboard using the whiteboards MCP. Use for opening a board, automatic layout, fitting frames around text, fixing clipped labels, framing a selection or focusing a diagram. Skip for tldraw application development, Mermaid output and standalone images.
 ---
 
 # Whiteboard drawing
@@ -23,6 +23,12 @@ For new diagrams call `board_diagram` with `boardId`, `expectedRevision`, `frame
 ```
 
 Preserve wording. The tool fits the frame around measured text and aligns phase notes. Keep each sticky within 180 characters and each save within 500 shapes including the frame. Check the returned revision, frameId, bounds and count.
+
+## Extend a flow or show code
+
+For an existing flow use `board_diagram` with the saved revision, `frameId` and `patch`, e.g. `{"addNodes":{"lock":"Lock account"},"addEdges":[["failure","lock","Three attempts"]]}`. Use `board_read` filtered by frame for nodeKey or shape IDs. Use IDs for legacy or ambiguous nodes. `relabel` maps references to new text. `removeEdges` takes arrow IDs. `removeNodes` also deletes incident arrows. Preview destructive changes with top-level `dryRun:true`. On blocked routes leave manual placements intact.
+
+For source use a `board_draw` item like `{"type":"code","language":"typescript","x":40,"y":40,"code":"const id = 1;" }`. Preserve whitespace. Optional filename, lineNumbers and one-based highlightLines. Edit with `board_edit` using code. Use plaintext for unsupported languages.
 
 ## Other work
 

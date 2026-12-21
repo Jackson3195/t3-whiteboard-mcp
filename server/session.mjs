@@ -94,7 +94,7 @@ function registerBoards(server, store, thread, panels) {
     limit: z.int().min(1).max(500).optional(), offset: z.int().nonnegative().optional(),
   }, args => readBoard(store, thread, panels, args));
   registerDiagram(tool, documents, thread, panels, id);
-  tool('board_draw', 'Append editable items in one save. Connect boxes by key with connector from/to. dryRun checks manual layouts for collisions and clipping without saving. Use expectedRevision 0 ONLY to create a missing board. Use summary=true when IDs are unnecessary. Coordinates are page pixels or local to frameId. Up to 500 generated shapes.', {
+  tool('board_draw', 'Append editable items in one save. Use type code with code and language for source snippets. Connect boxes by key with connector from/to. dryRun checks manual layouts for collisions and clipping without saving. Use expectedRevision 0 ONLY to create a missing board. Use summary=true when IDs are unnecessary. Coordinates are page pixels or local to frameId. Up to 500 generated shapes.', {
     boardId: id.optional().describe('Defaults to default'), expectedRevision: z.int().nonnegative(),
     pageId: id.optional().describe('Required on multi-page boards unless frameId is set'), frameId: id.optional(),
     frame: frameSpec.optional(), dryRun: z.boolean().optional(), summary: z.boolean().optional(), items: drawingItems,
@@ -147,8 +147,8 @@ export function session(store, panels) {
       if (!peer) {
         if (line === 'ping') return `pong ${process.pid}`;
         const { threadId } = binding.parse(JSON.parse(line));
-        const server = new McpServer({ name: 't3-whiteboards', version: '0.11.0' }, {
-          instructions: 'Use board_list for current revisions and small selections. Wait for pending edits to be saved. Use board_diagram for fitted flowcharts, steps, comparisons or sequences with notes, board_draw for manual geometry, board_edit for changes, and filtered board_read for details. Pass the current revision for writes. Never use a compact read as a snapshot.',
+        const server = new McpServer({ name: 't3-whiteboards', version: '0.12.0' }, {
+          instructions: 'Use board_list for current revisions and small selections. Wait for pending edits to be saved. Use board_diagram for fitted flowcharts, steps, comparisons or sequences with notes, frameId and patch to extend flows, board_draw for code or manual geometry, board_edit for changes, and filtered board_read for details. Pass the current revision for writes. Never use a compact read as a snapshot.',
         });
         registerBoards(server, store, threadId, panels);
         const [client, transport] = InMemoryTransport.createLinkedPair();

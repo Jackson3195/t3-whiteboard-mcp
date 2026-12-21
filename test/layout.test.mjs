@@ -86,8 +86,11 @@ test('invalid or unsafe layouts, racing saves and incomplete panel measurements 
   const layout = extra => change('board_layout', { mode: 'grid', ...extra });
   const before = read();
   for (const invalid of [{}, { frameId, shapeIds }, { shapeIds: [a, a] }, { shapeIds: [frameId, a] },
-    { shapeIds: [a, link] }, { frameId, columns: 0 }, { frameId, mode: 'flow-down' },
+    { shapeIds: [a, link] }, { frameId, columns: 0 },
     { frameId, expectedRevision: 1 }, { shapeIds, padding: 40 }]) await assert.rejects(layout(invalid));
+  const cycle = await layout({ frameId, mode: 'flow-down', dryRun: true });
+  assert.equal(cycle.updates.filter(u => u.type === 'arrow').length, 2);
+  assert.deepEqual(read(), before);
   panels.active = () => [{ boardId: 'default', unsaved: true }];
   await assert.rejects(layout({ frameId }), /unsaved/);
   panels.active = () => [{ boardId: 'default', unsaved: false }];
