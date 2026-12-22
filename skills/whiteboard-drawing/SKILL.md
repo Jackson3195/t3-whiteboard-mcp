@@ -17,6 +17,12 @@ For longer work on an open board, add a short public `activity` label to the ini
 
 On v0.14 a targeted read without a revision highlights the section for 12 seconds. For longer work keep declaring and renewing activity. Check `board_list` for `activitySubscribed`, `activityVisible` and `outdated`. If sent is zero or a read returns `activityDelivery`, use its reason and action. For an outdated viewer ask the user to save drafts and reload the browser tab once. Never reload over a draft.
 
+## Editing and maintenance on v0.15+
+
+- Check saved layout with `board_inspect`. Treat unmeasured shapes as unknown. For a specified aligned stack use `board_repair` with frameIds and expectedRevision. Default plan, mode preview for an on-canvas proposal, mode apply for one save. Never apply again after the user accepts locally.
+- For one box, notes grid or code block use `board_draw` with item `relative:{"anchor":"shape:id","side":"rightOf"}` instead of x and y. The anchor must be in a page frame. Leave reflow off unless movement is intended.
+- Patch flows around fixed code and stickies. For exact code changes send `board_edit` with `changes:[{"shapeId":"shape:id","replace":{"find":"old","replacement":"new"}}]`. Use unique literal context and update highlightLines when changing line count.
+
 ## Frame spacing
 
 On v0.14+, omit both x and y to append new page frames in `board_diagram`, `board_draw.frame` or `frame_create`. For manual placement allow at least 160 canvas pixels above each frame for its title. To repair a stack, use `board_layout` with `mode:"space-frames"` and the affected unrotated page frame IDs in `shapeIds`. Include lower frames that need to move. Preview if other content is nearby.

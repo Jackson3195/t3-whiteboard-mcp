@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { toRichText } from '@tldraw/tlschema';
 import { label } from '../shared/selection.mjs';
+import { savedBox } from './layout.mjs';
 import { appendItems } from './draw.mjs';
 import { checkBindings } from './frames.mjs';
 import { problem } from './errors.mjs';
@@ -41,15 +42,21 @@ export async function patchFlow(doc, {frameId, pageId, patch, dryRun}, batch, pl
   const target = doc.target(pageId, frameId);
   const children = doc.children(frameId);
   checkBindings(doc, children, frameId);
+  const annotations = new Set();
   const cards = new Map(), keys = new Map(), existing = new Map(), arrows = new Map();
   for (const s of children) {
     if (s.type === 'arrow' && s.props.kind === 'arc' && !s.rotation) {
       arrows.set(s.id, { shape:s, bindings:[] });
       continue;
     }
+    if (s.type === 'note' || s.meta.whiteboardCode) {
+      annotations.add(s.id);
+      cards.set(s.id, {key:s.id, ...savedBox(s), geo:'rectangle'});
+      continue;
+    }
     const {geo,w,h,growY} = s.props;
-    if (s.type !== 'geo' || s.rotation || s.meta.whiteboardCode || !['rectangle','diamond'].includes(geo)) {
-      throw new Error('Patch a flow frame containing only unrotated cards and bound arrows.');
+    if (s.type !== 'geo' || s.rotation || !['rectangle','diamond'].includes(geo)) {
+      throw new Error('Patch a flow frame containing only unrotated cards, bound arrows, code and notes.');
     }
     cards.set(s.id, {key:s.id, x:s.x, y:s.y, w, h:h+growY, geo, text:label(s)});
     existing.set(s.id,s);
@@ -60,12 +67,14 @@ export async function patchFlow(doc, {frameId, pageId, patch, dryRun}, batch, pl
     }
   }
   for (const b of doc.bindings) {
+    if (annotations.has(b.toId)) throw new Error('Detach bindings to annotations before patching a flow.');
     const arrow = arrows.get(b.fromId);
     if (!arrow) continue;
     arrow[b.props.terminal] = b.toId;
     arrow.bindings.push(b.id);
   }
   function resolve(ref, writable = true) {
+    if (annotations.has(ref)) throw new Error('A fixed annotation cannot be used as a flow node.');
     const ids = new Set(keys.get(ref));
     if (cards.has(ref)) ids.add(ref);
     if (ids.size > 1) throw problem('AMBIGUOUS_NODE', 'Multiple cards match ' + ref,

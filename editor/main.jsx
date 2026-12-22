@@ -1,3 +1,5 @@
+import { rememberCamera } from './focus.js';
+import { RepairPreview } from './RepairPreview.jsx';
 import { Presence } from './Presence.jsx';
 import { addCode } from './code.jsx';
 import { selectionContext } from '../shared/selection.mjs';
@@ -5,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Tldraw, getSnapshot, react } from 'tldraw';
 import { getAssetUrls } from '@tldraw/assets/selfHosted.js';
-import { Eye, EyeOff, CodeXml, ArrowDownToLine, ArrowDown, ArrowRight, Columns3, LayoutGrid, Rows3, TableRowsSplit, Check, ChevronDown, Copy, Expand, History, Minimize, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Crosshair, Eye, EyeOff, CodeXml, ArrowDownToLine, ArrowDown, ArrowRight, Columns3, LayoutGrid, Rows3, TableRowsSplit, Check, ChevronDown, Copy, Expand, History, Minimize, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { shapeUtils } from './frames.js';
 import { arrangeSelection } from './layout.js';
 import { app, inPanel, boardAssets, call, exportImage, saveDocument, unpack } from './bridge.js';
@@ -29,6 +31,8 @@ function Workspace({ initial }) {
   const [context, setContext] = useState(app.getHostContext() ?? {});
   const [board, setBoard] = useState();
   const [showActivity, setShowActivity] = useState(true);
+  const [preview, setPreview] = useState(null);
+  const [follow, setFollow] = useState(false);
   const [editor, setEditor] = useState();
   const [dirty, setDirty] = useState(false);
   const [newer, setNewer] = useState(false);
@@ -47,12 +51,16 @@ function Workspace({ initial }) {
   const assets = useMemo(() => boardAssets(board?.boardId), [board?.boardId]);
 
   useLayoutEffect(() => {
-    if (inPanel) app.frames.update({ board, editor, dirty, busy, newer, changes, cleanAt, remote, setRemote });
+    if (inPanel) app.frames.update({ board, editor, dirty, busy, newer, changes, cleanAt, remote, setRemote, setPreview });
   });
 
   useEffect(() => {
     if (inPanel) app.setActivityVisible(showActivity);
   }, [showActivity]);
+
+  useLayoutEffect(() => {
+    setFollow(false);
+  }, [board?.key, showActivity, context.disconnected]);
 
   async function run(action) {
     if (busy) return;
@@ -134,7 +142,10 @@ function Workspace({ initial }) {
         store.put(updated);
         store.remove(removed);
       });
-      if (wasEmpty && editor.getCurrentPageShapeIds().size) editor.zoomToFit();
+      if (wasEmpty && editor.getCurrentPageShapeIds().size) {
+        editor.zoomToFit();
+        rememberCamera(editor);
+      }
       // The snapshot prop initializes the editor. Changing its identity here
       // remounts tldraw and discards the current camera and undo history.
       setBoard({ ...board, name: latest.name, revision: latest.revision });
@@ -265,6 +276,9 @@ function Workspace({ initial }) {
       <div className="actions">
         {inPanel && <Icon title={showActivity ? 'Hide activity' : 'Show activity'}
           onClick={() => setShowActivity(value => !value)}>{showActivity ? <Eye/> : <EyeOff/>}</Icon>}
+        {inPanel && showActivity && <Icon title={follow ? 'Stop following agent' : 'Follow agent'} aria-pressed={follow}
+          disabled={!editor || busy || dirty || newer || context.disconnected}
+          onClick={() => setFollow(value => !value)}><Crosshair/></Icon>}
         <Icon title="Insert code block" disabled={!editor || busy} onClick={() => addCode(editor)}><CodeXml/></Icon>
         <Icon title="Reload" disabled={busy} onClick={() => dirty ? setPanel('discard') : reload()}><RefreshCw/></Icon>
         <Icon title="Revision history" disabled={!board || busy} onClick={() => run(() => menu('history'))}><History/></Icon>
@@ -291,7 +305,11 @@ function Workspace({ initial }) {
         components={components} assets={assets} snapshot={board.snapshot.store ? board.snapshot : undefined}
         onMount={mount} />}
       {inPanel && editor && board && <Presence key={'presence-' + board.key} app={app} editor={editor}
-        board={board} visible={showActivity} blocked={dirty || busy || newer} onError={setError}/>}
+        board={board} visible={showActivity} blocked={dirty || busy || newer || !!preview}
+        follow={follow} setFollow={setFollow} onError={setError}/>}
+      {preview && editor && board && <RepairPreview editor={editor} plan={preview} board={board}
+        blocked={dirty || newer || remote > board.revision || context.disconnected || context.expired}
+        dismiss={() => setPreview(null)} onError={setError}/>}
       {selection.length > 0 && !panel && <div className="selection">
         <span>{selection.length} selected</span>
         {(selectedFrame || selection.length > 1) &&

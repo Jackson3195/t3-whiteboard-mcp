@@ -1,5 +1,18 @@
 # Getting from a prompt to an editable whiteboard faster
 
+## v0.15 code replacements
+
+After building the editor, run `npm run benchmark:edit`. The benchmark edits one line of a 101-line TypeScript block through the actual MCP handlers in a disposable board. It rotates four paths over 20 measured rounds after two warmups. Per-call samples and aggregate medians and p95 values are written to `.build/benchmark-edit/benchmark.json`. Verification checks the saved source, revision, rendered line and clean panel.
+
+| Path | Calls | Mean input bytes | Median save | Median verified |
+| --- | ---: | ---: | ---: | ---: |
+| Full edit with known source | 1 | 4113 | 1.08 ms | 50.00 ms |
+| Replace known substring | 1 | 169 | 1.10 ms | 51.30 ms |
+| Read then full edit | 2 | 4176 | 1.41 ms | 49.96 ms |
+| Read then replace | 2 | 232 | 1.34 ms | 50.17 ms |
+
+The smaller edit saves about 96% of request bytes when both paths already have the necessary text. It saves a read when only the exact target substring is known. Input bytes exclude transport envelopes. The timings include no model generation, tool discovery or launch time. Browser checks wait for paint and do not establish an end-to-end speed gain.
+
 ## v0.12 editing measurements
 
 `npm run benchmark:flow` now extends each login flow with a Lock account branch. It checks the original card records for changes and verifies all routes and labels in the panel. All 20 measured patches passed after one warmup. Each patch used one write and a known frame ID. Discovering an unknown node or frame can require an extra read.

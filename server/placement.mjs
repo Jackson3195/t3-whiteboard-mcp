@@ -34,10 +34,11 @@ export async function frameOrigin(doc, pageId, { x, y }, panels, thread) {
   return { x: 0, y: bottom + frameGap };
 }
 
-export const relativeSpec = z.strictObject({
+export const relativePosition = z.strictObject({
   anchor: z.string().min(1).max(256),
   side: z.enum(['above', 'below', 'leftOf', 'rightOf']),
-}).optional().describe('Place beside a page frame by ID instead of x and y');
+});
+export const relativeSpec = relativePosition.optional().describe('Place beside a page frame by ID instead of x and y');
 
 export function anchorFor(doc, pageId, { relative, x, y }) {
   if (!relative) return;
@@ -99,7 +100,7 @@ function envelope(doc, shape, bindings) {
 
 export async function obstacles(doc, parentId, shapes, panels, thread, regions) {
   const unknown = [], boxes = new Map(), bindings = new Map();
-  if (!regions.length) return boxes;
+  if (regions && !regions.length) return boxes;
   for (const binding of doc.bindings) {
     if (!bindings.has(binding.fromId)) bindings.set(binding.fromId, []);
     bindings.get(binding.fromId).push(binding);
@@ -110,7 +111,7 @@ export async function obstacles(doc, parentId, shapes, panels, thread, regions) 
       continue;
     }
     const area = envelope(doc, shape, bindings);
-    if (!area || regions.some(region => intersects(region, area))) unknown.push(shape.id);
+    if (!regions || !area || regions.some(region => intersects(region, area))) unknown.push(shape.id);
   }
   if (unknown.length) {
     const panel = panels?.active?.(thread).find(p => p.boardId === doc.boardId);

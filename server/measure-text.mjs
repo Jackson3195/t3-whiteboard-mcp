@@ -23,9 +23,9 @@ export async function offlineMeasure(requests) {
   }
 }
 
-export function measurer(panels, thread, { boardId, revision }) {
+export function measurer(panels, thread, { boardId, revision }, { savedOnly = false } = {}) {
   return async requests => {
-    const live = panels?.active?.(thread).filter(p => p.boardId === boardId);
+    const live = panels?.active?.(thread).filter(p => p.boardId === boardId && (!savedOnly || !p.unsaved));
     if (live?.length) {
       try {
         const { value } = await panels.command(thread, live[0].panelId,
@@ -33,6 +33,9 @@ export function measurer(panels, thread, { boardId, revision }) {
         const dimension = z.int().positive().max(1e6);
         return z.array(z.object({ w: dimension, h: dimension })).length(requests.length).parse(value);
       } catch (error) {
+        // Inspection has all of its inputs in the saved snapshot. Never
+        // require the user to finish editing to obtain these metrics.
+        if (savedOnly) return offlineMeasure(requests);
         if (error.message.startsWith('Panel busy.')) {
           throw problem('PANEL_BUSY', error.message,
             'Finish editing or dragging, then check the saved revision before retrying.', { boardId, revision });

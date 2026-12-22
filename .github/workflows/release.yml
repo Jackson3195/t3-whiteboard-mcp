@@ -68,6 +68,7 @@ jobs:
           zip=t3-whiteboard-mcp-macos.zip
           sha256sum --check "$zip.sha256"
           tag="v$VERSION-build.$GITHUB_RUN_NUMBER"
+          title="Whiteboard v$VERSION"
           # Rerunning a push must never replace a published build.
           if state=$(gh release view "$tag" --json isDraft --jq .isDraft); then
             if [[ "$state" == false ]]; then
@@ -77,7 +78,7 @@ jobs:
           else
             base="$GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA"
             gh release create "$tag" --draft --target "$GITHUB_SHA" \
-              --title "Whiteboard v$VERSION · build $GITHUB_RUN_NUMBER" \
+              --title "$title" \
               --notes "Download **$zip** and **$zip.sha256** below. The installer builds the app on your Mac.
 
           [Install]($base/INSTALL.md) · [Upgrade or roll back]($base/UPGRADE.md)
@@ -90,4 +91,4 @@ jobs:
             --jq '[.[] | select(.isDraft == false) | .tagName | capture("-build[.](?<n>[0-9]+)$").n | tonumber] | max // 0')
           latest=true
           if (( newest > GITHUB_RUN_NUMBER )); then latest=false; fi
-          gh release edit "$tag" --draft=false --latest="$latest" --target "$GITHUB_SHA"
+          gh release edit "$tag" --title "$title" --draft=false --latest="$latest" --target "$GITHUB_SHA"

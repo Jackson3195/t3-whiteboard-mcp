@@ -71,3 +71,9 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; font: 14px -apple
 }
 @keyframes activity-pulse { 50% { opacity: .35; } }
 @keyframes activity-fade { 0%, 76% { opacity: 1; } 100% { opacity: 0; } }
+
+.repair-layer { position: absolute; inset: 0; z-index: 310; pointer-events: none; overflow: hidden; }
+.repair-layer div { position: absolute; box-sizing: border-box; border: 3px dashed #d97706; background: #f59e0b18; border-radius: 6px; }
+.repair-bar { top: auto; bottom: 86px; flex-wrap: wrap; justify-content: center; font-size: 13px; gap: 6px; }
+.repair-bar .apply, .bar button[aria-pressed=true] { background: var(--accent); color: white; }
+.repair-bar .apply:enabled:hover, .bar button[aria-pressed=true]:enabled:hover { background: #244ab9; }

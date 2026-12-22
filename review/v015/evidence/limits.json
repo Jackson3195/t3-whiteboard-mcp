@@ -1,0 +1,56 @@
+{
+  "original": {
+    "adjacent": {
+      "otherColumnMoved": true,
+      "y": 360,
+      "remaining": []
+    },
+    "overlap": {
+      "noWrite": true,
+      "issues": [
+        "overlap"
+      ]
+    },
+    "lineShift": {
+      "returnLine": 3,
+      "highlight": [
+        2
+      ]
+    },
+    "afterEditorSave": {
+      "added": 2
+    },
+    "sideOverlap": {
+      "y": 340
+    },
+    "lowerY": 708,
+    "editedWithConnector": false,
+    "cameraKept": false,
+    "ghostsAfterSwitch": 1
+  },
+  "guarded": {
+    "adjacent": {
+      "refused": "New column conflict"
+    },
+    "overlap": {
+      "noWrite": true,
+      "issues": [
+        "overlap"
+      ]
+    },
+    "lineShift": {
+      "refused": true,
+      "sameLineAccepted": true
+    },
+    "afterEditorSave": {
+      "added": 2
+    },
+    "sideOverlap": {
+      "y": 0
+    },
+    "lowerY": 400,
+    "editedWithConnector": true,
+    "cameraKept": true,
+    "ghostsAfterSwitch": 0
+  }
+}

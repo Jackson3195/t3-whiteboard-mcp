@@ -14,6 +14,7 @@
     "test:editor": "npm run build:editor && node --test test/editor.browser.mjs",
     "benchmark": "node review/benchmark.mjs",
     "test:diagram": "npm run build:editor && node --test test/diagram.test.mjs review/verification/v010.mjs review/verification/v011.mjs test/v012.test.mjs review/verification/v012.mjs",
+    "benchmark:edit": "node review/edit-benchmark.mjs",
     "benchmark:flow": "node review/flow-benchmark.mjs"
   },
   "dependencies": {
@@ -34,5 +35,5 @@
   "devDependencies": {
     "esbuild": "^0.28.2"
   },
-  "version": "0.14.0"
+  "version": "0.15.0"
 }

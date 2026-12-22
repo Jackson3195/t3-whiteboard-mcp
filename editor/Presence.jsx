@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { Box, useValue } from 'tldraw';
-import { focusFrame } from './focus.js';
+import { focusFrame, isAutomaticCamera } from './focus.js';
 
 const colors = ['#6044c8', '#096ea0', '#a14b0d', '#a32a70'];
 const directions = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
@@ -37,19 +37,30 @@ function markers(editor, events, revision) {
     const top = [0, -38, 38, -76, 76, -114, 114].map(d => start + d)
       .find(t => t >= minTop && t <= height - 32 &&
         !placed.some(p => Math.abs(p.top - t) < 37 && Math.abs(p.left - left) < 340)) ?? start;
-    placed.push({ event, off, direction, left, top, x, y, w, h });
+    const sections = new Set();
+    for (const id of event.shapeIds ?? []) {
+      const shape = editor.getShape(id);
+      if (!shape) continue;
+      const frame = shape.type === 'frame' ? shape : editor.getShape(shape.parentId);
+      if (frame?.type === 'frame' && frame.props.name) sections.add(frame.props.name);
+    }
+    placed.push({ event, section:[...sections].join(', '), off, direction, left, top, x, y, w, h });
     if (placed.length === colors.length) break;
   }
   return placed;
 }
 
-export function Presence({ app, editor, board, visible, blocked, onError }) {
+export function Presence({ app, editor, board, visible, blocked, follow, setFollow, onError }) {
   const [events, setEvents] = useState([]);
+  // Markers have independent leases. A marker becoming the last one left
+  // does not imply a new request to follow it.
+  const [target, setTarget] = useState(null);
   useLayoutEffect(() => {
     const live = new Map();
     function remove(actor) {
       clearTimeout(live.get(actor)?.timer);
       live.delete(actor);
+      setTarget(current => current?.actor === actor ? null : current);
     }
     function reset() {
       for (const actor of live.keys()) remove(actor);
@@ -68,6 +79,7 @@ export function Presence({ app, editor, board, visible, blocked, onError }) {
             setEvents([...live.values()]);
           }, ttl);
           live.set(actor, { ...event, color, timer });
+          if (state === 'working') setTarget(event);
         }
       }
       setEvents([...live.values()]);
@@ -86,16 +98,34 @@ export function Presence({ app, editor, board, visible, blocked, onError }) {
     catch (error) { onError(error.message); }
   }
 
+  // Only a new working event can move the camera. Revisions, user saves
+  // and completion flashes must never pull the user back to an old target.
+  // Switch from null to the event exactly once when its saved revision
+  // arrives. Subsequent revisions keep the same object identity.
+  const ready = target && target.revision <= board.revision ? target : null;
+  useLayoutEffect(() => {
+    if (!follow || !visible) return;
+    if (ready) jump(ready);
+    let previous = editor.getCamera();
+    const page = editor.getCurrentPageId();
+    return editor.store.listen(() => {
+      const now = editor.getCamera();
+      const moved = now.x !== previous.x || now.y !== previous.y || now.z !== previous.z;
+      previous = now;
+      if (editor.getCurrentPageId() !== page || (moved && !isAutomaticCamera(editor))) setFollow(false);
+    }, {scope:'session'});
+  }, [editor, ready, follow, visible]);
+
   return <div className="presence-layer" aria-live="polite">
-    {items.map(({ event, off, direction, left, top, x, y, w, h }) => {
+    {items.map(({ event, section, off, direction, left, top, x, y, w, h }) => {
       const done = event.state === 'done';
-      const text = event.agent + ' · ' + event.label;
+      const text = [event.agent,event.label,section].filter(Boolean).join(' · ');
       return <div key={event.actor + event.state + event.revision} data-phase={event.state}
         className={done ? 'presence-done' : ''} style={{ '--ink': done ? '#06724a' : event.color }}>
         {!off && <div className="presence-box" style={{ left: x-9, top: y-9, width: w+18, height: h+18 }}/>}
         <div className="presence-chip" style={{ left, top }} title={text}>
           {off ? direction : done ? '✓' : <i/>}
-          <span className="presence-name">{event.agent}</span>·<span>{event.label}</span>
+          <span className="presence-name">{event.agent}</span>·<span>{event.label}</span>{section && <span>· {section}</span>}
           {off && <button disabled={blocked} onClick={() => jump(event)}>Jump to agent</button>}
         </div>
       </div>;

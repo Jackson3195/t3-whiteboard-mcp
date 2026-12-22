@@ -21,8 +21,8 @@ export function frameCommands() {
 
   async function execute(msg, connected) {
     const { boardId, pageId, revision, deadline } = msg;
-    function check() {
-      if (!connected() || Date.now() >= deadline) throw new Error('Panel command expired.');
+    function check(applying = false) {
+      if (!connected() || (!applying && Date.now() >= deadline)) throw new Error('Panel command expired.');
       const { board, editor, dirty, busy, newer, changes, cleanAt, remote } = current ?? {};
       if (!editor || busy || editor.getEditingShapeId() || editor.inputs.getIsPointing()) {
         throw new Error('Panel busy. Finish editing or dragging first.');
@@ -48,6 +48,18 @@ export function frameCommands() {
     }
 
     const editor = check();
+    if (msg.command === 'previewRepair') {
+      if (editor.getCurrentPageId() !== pageId) throw new Error('Open the page to preview its frames.');
+      const verify = () => {
+        if (check(true) !== editor || current.board.revision !== revision ||
+            msg.moves.some(m => editor.getShape(m.id)?.parentId !== pageId)) {
+          throw new Error('The board changed. Request a new preview.');
+        }
+      };
+      verify();
+      current.setPreview({editor, boardId, revision, pageId, moves:msg.moves, check:verify});
+      return true;
+    }
     if (msg.command === 'measureText') {
       const result = await measureText({ requests: msg.requests, font: LOCAL_FILES['./fonts/IBMPlexSans-Medium.woff2'] });
       if (check() !== editor || current.board.revision !== revision) throw new Error('Drawing changed during measurement.');

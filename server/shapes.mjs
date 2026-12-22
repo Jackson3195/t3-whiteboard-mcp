@@ -1,6 +1,6 @@
-import { planFrame, frameRect, requirePlacement } from './placement.mjs';
+import { obstacles, intersects, planFrame, frameRect, requirePlacement } from './placement.mjs';
 import { codeChanges, setCode } from './code.mjs';
-import { codeOptions } from '../shared/code.mjs';
+import { codeOptions, maxCode } from '../shared/code.mjs';
 import { label } from '../shared/selection.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { DefaultColorStyle, DefaultSizeStyle, toRichText } from '@tldraw/tlschema';
@@ -31,6 +31,7 @@ function endpoint(shape, terminal, x, y, bindings) {
 
 async function edit(doc, { changes, reflow, dryRun }, panels, thread) {
   const affected = new Map();
+  const grown = [];
   const shapeIds = changes.map(c => c.shapeId);
   distinct(shapeIds);
   const originals = shapeIds.map(id => structuredClone(doc.shape(id, true)));
@@ -45,15 +46,40 @@ async function edit(doc, { changes, reflow, dryRun }, panels, thread) {
     const { props, type } = shape;
     if (!Object.keys(patch).length) throw new Error('No changes supplied for ' + shapeId);
     if (codeOptions(shape)) {
-      const { code = label(shape), ...options } = patch;
+      const { replace, ...settings } = patch;
+      const { code: source, ...options } = settings;
+      const original = label(shape);
+      let code = source ?? original;
+      if (replace) {
+        const { find, replacement } = replace;
+        const at = original.indexOf(find);
+        if (source !== undefined || at < 0 || at !== original.lastIndexOf(find)) {
+          throw new Error('Use replace without code and provide exactly one matching substring. Read the code for context.');
+        }
+        code = original.slice(0,at) + replacement + original.slice(at + find.length);
+        if (code.length > maxCode) throw new Error('Replacement exceeds the code length limit.');
+      }
+      const highlights = codeOptions(shape).highlightLines;
+      if (options.highlightLines === undefined && highlights?.length && code !== original) {
+        const lines = code.split('\n'), previous = original.split('\n');
+        // A full-source append below all highlighted lines preserves their positions.
+        const prefix = Math.max(...highlights);
+        if (lines.length !== previous.length && (replace ||
+            !isDeepStrictEqual(previous.slice(0,prefix), lines.slice(0,prefix)))) {
+          throw new Error('Supply updated highlightLines when changing the line count.');
+        }
+      }
+      const old = frameRect(shape);
       if (Object.keys(options).some(k => !(k in codeChanges))) throw new Error('Use code, language, filename, lineNumbers or highlightLines.');
       const parent = doc.records[shape.parentId];
       if (parent.type === 'frame' && !affected.has(parent.id)) affected.set(parent.id, frameRect(parent));
+      if (parent.type === 'frame') doc.frame(parent.id, true);
       setCode(doc, shape, code, { ...codeOptions(shape), ...options });
+      if (shape.props.w > old.w || shape.props.h > old.h) grown.push(shape);
       schema.types.shape.validate(shape);
       continue;
     }
-    if (Object.keys(patch).some(k => k in codeChanges)) throw new Error('Code settings require a code block.');
+    if (patch.replace || Object.keys(patch).some(k => k in codeChanges)) throw new Error('Code settings require a code block.');
     if (type === 'frame') throw new Error('Use frame_update for ' + shapeId);
     const { text, color, size, w, h, dashed, x1, y1, x2, y2 } = patch;
     const endpoints = [x1, y1, x2, y2].some(v => v !== undefined);
@@ -90,6 +116,16 @@ async function edit(doc, { changes, reflow, dryRun }, panels, thread) {
       }
     }
     schema.types.shape.validate(shape);
+  }
+  for (const shape of grown) {
+    const region = frameRect(shape);
+    if (shape.rotation || doc.records[shape.parentId].type === 'group') throw new Error('Cannot safely expand rotated or grouped code.');
+    // A bound arrow's old terminal lies inside the expanded block. It
+    // follows the block in tldraw. Other arrows and all cards remain solid.
+    const siblings = doc.children(shape.parentId).filter(s => s.id !== shape.id &&
+      !(s.type === 'arrow' && bindings.get(s.id)?.some(b => b.toId === shape.id)));
+    const boxes = await obstacles(doc, shape.parentId, siblings, panels, thread, [region]);
+    for (const [id,b] of boxes) if (intersects(region,b)) throw new Error('Code growth blocked by ' + id);
   }
   const growing = [...affected].filter(([id, old]) => {
     const { w, h } = doc.frame(id).props;
@@ -146,12 +182,14 @@ export function registerShapes(tool, store, thread, panels, id) {
   function load(args) {
     return documentFor(store, thread, args);
   }
-  tool('board_edit', 'Edit saved shapes in place in one revision. One change per shapeId. Use frame_update for frames and board_move to reposition. Arrow endpoints are unbound pairs x1,y1 or x2,y2 in parent coordinates.', {
+  tool('board_edit', 'Edit saved shapes in place in one revision. Use replace {find,replacement} for a unique code substring. One change per shapeId. Use frame_update for frames and board_move to reposition. Arrow endpoints are unbound pairs x1,y1 or x2,y2 in parent coordinates.', {
     ...write,
     reflow: z.boolean().optional().describe('Allow lower frames to move when at most one code frame grows'),
     dryRun: z.boolean().optional(),
     changes: z.array(z.strictObject({
       shapeId: id, ...codeChanges,
+      replace: z.strictObject({ find:z.string().min(1).max(maxCode), replacement:z.string().max(maxCode) })
+        .optional().describe('Replace exactly one literal match in code. Omit code.'),
       text: z.string().max(2000).optional().describe('Replace the entire note, text, geo or arrow label with plain text.'),
       color: z.enum(DefaultColorStyle.values).optional(),
       size: z.enum(DefaultSizeStyle.values).optional(),

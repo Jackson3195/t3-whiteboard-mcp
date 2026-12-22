@@ -105,6 +105,8 @@ Ask the agent to open the board with ID `main` and name `Sketch`. Opening the sa
 | `board_read` | Read the latest snapshot by `boardId`, or pass a specific `revision`. Use `compact: true` for IDs, positions and labels. |
 | `board_diagram` | Fit flowcharts, steps, comparisons or a sequence with aligned notes inside a new frame or patch an existing flow in one revision. |
 | `board_draw` | Append editable text, boxes, arrows, sticky grids and sequence diagrams in one revision. |
+| `board_inspect` | Report saved frame layout issues and measurement coverage. |
+| `board_repair` | Plan, preview or apply fit and spacing for explicit frame IDs. |
 | `board_layout` | Arrange selected shapes or fit a frame around its arranged contents. Set `dryRun: true` to inspect the proposed changes. |
 | `board_edit` | Patch saved shapes by ID in one revision. Change labels, colors, sizes, box dimensions, dashes and unbound arrow endpoints. |
 | `board_delete` | Remove explicitly listed shapes and their outgoing bindings in one revision. |
@@ -124,6 +126,36 @@ Writes commit before the server returns a new revision. After a conflict or lost
 The first open or save creates `~/.t3-whiteboards/boards.sqlite`. It keeps the current document and full revisions, including the last saved revision of existing Phase 2 boards. Binary files live separately under `~/.t3-whiteboards/assets/`, scoped to the thread and board. Snapshots are limited to 4 MiB of JSON and each asset to 3 MiB before base64 encoding. Node 22 may print an experimental SQLite warning to stderr.
 
 The installed desktop host accepts a 5 MiB app and 256 KiB messages from the iframe. The editor compresses larger documents, limits individual imports to 150 KiB, and reduces PNG resolution if needed. A save that still exceeds the message limit stays pending. The direct MCP storage limits above are larger.
+
+### Board maintenance in v0.15
+
+Start with `board_inspect` to check top-level frame spacing and direct children on a saved page. Pass `pageId` on a multi-page board or supply `frameIds` to narrow the check. The report lists up to 100 issues, a total `issueCount`, and `unmeasured` with up to 50 skipped IDs. It checks at most 500 frames and 5,000 direct children. Rectangle overlaps are geometric candidates. Text clipping is an estimate for unscaled sans rectangles and stickies. Loose content, connectors, nested frames, rotations and unsupported styles can have incomplete coverage. A zero issue count only covers the checks performed. During a local draft or busy gesture, inspection uses the saved labels and can measure them offline.
+
+Use `board_repair` on an explicit stack of page frames. The default mode returns a plan without saving. Plan and preview responses include `dryRun:true` and the proposed `moves`.
+
+```json
+{"boardId":"default","expectedRevision":8,"frameIds":["shape:extension","shape:payloads"],"mode":"preview"}
+```
+
+- `preview` displays the dashed amber destinations in a current live viewer. Choose `panelId` when several tabs show that board. Use **Show offscreen** to bring proposals outside the viewport into view. **Dismiss** leaves the document alone. **Apply locally** creates one undoable local edit. Click **Save** to persist it. A page change, draft, disconnect or newer revision invalidates the preview.
+- `apply` commits the computed changes directly in one revision. Use it only when the user wants the change saved. Repeating a completed repair with the current revision leaves the revision unchanged.
+- Repair grows frames to the right and down around overflowing content and pushes aligned lower frames down to restore 160 units of space. It preserves child coordinates and larger gaps. It refuses ambiguous stacks, negative insets, locked targets, external bindings and obstructions. Complex geometry can require a synced viewer. Repair does not rewrite labels or separate overlapping children.
+
+Place one box, code block or notes grid inside an existing top-level frame with `board_draw`. The anchor identifies the frame. Omit x and y. The server searches in the requested direction with 40 units of clearance, skips occupied slots and fits the frame. Choose `rightOf`, `leftOf`, `above` or `below`. Lower frames move only with explicit `reflow:true`.
+
+```json
+{"boardId":"default","expectedRevision":8,"items":[{"type":"code","language":"typescript","code":"const retries = 3","relative":{"anchor":"shape:policy","side":"rightOf"}}]}
+```
+
+Use `board_edit` to replace a unique literal substring in a code block. Missing, empty and ambiguous search strings fail. The replacement can be empty. Omit `code` when using `replace`. When changing line count in a highlighted block, supply the new `highlightLines` or an empty array to clear them. Full-source edits that leave the prefix through the last highlight untouched can retain those highlights. Both full and incremental code edits check for sibling collisions on growth. Arrows bound to the edited block follow its edges.
+
+```json
+{"boardId":"default","expectedRevision":9,"changes":[{"shapeId":"shape:source","replace":{"find":"retries = 3","replacement":"retries = 4"}}]}
+```
+
+The crosshair in the live viewer toggles **Follow agent**. It starts off. Active work can focus the current page's target, and manual camera movement or changing page ends following. Follow waits for the target revision. Saves and completion flashes do not refocus the canvas. Automatic zoom and same-page frame focus keep Follow enabled. Activity chips name the affected frames when available. An explicitly declared task takes precedence over automatic feedback.
+
+Run `npm run benchmark:edit` after building the editor for a disposable four-path measurement. See [performance notes](review/PERFORMANCE.md).
 
 ### Vertical frame spacing in v0.14
 
@@ -159,7 +191,7 @@ For a multi-step task, announce the target with the first `board_read`. For exam
 {"boardId":"default","frameId":"shape:loginFrame","view":"graph","activity":"Adding a retry branch"}
 ```
 
-- `view: "graph"` requires a frame ID and excludes other filters and pagination. For flat flows it returns `nodes` keyed by a unique saved key or fallback shape ID, and `edges` as `[from, to, label, arrowId]`. Parallel arrows retain distinct IDs. Optional `locked` and `annotations` identify locked elements and non-flow children. Frames containing code blocks, notes or text return `patchable: false`. Inspect these frames with graph reads and use individual shape tools for edits. For unbound edges, nested frames or unsupported shapes, omit `view` to inspect the underlying geometry. Always use the saved revision when patching.
+- `view: "graph"` requires a frame ID and excludes other filters and pagination. For flat flows it returns `nodes` keyed by a unique saved key or fallback shape ID, and `edges` as `[from, to, label, arrowId]`. Parallel arrows retain distinct IDs. Optional `locked` and `annotations` identify locked elements and non-flow children. Flow patches treat unrotated code and sticky annotations as fixed obstacles. Use individual shape tools to edit them. Standalone text or rotated annotations return `patchable: false`. For unbound edges, nested frames or unsupported shapes, omit `view` to inspect the underlying geometry. Always use the saved revision when patching.
 - For search use `{"boardId":"default","view":"preview","search":"auth.ts","limit":10}`. Each hit includes an ID, parent, type, matched field and up to 72 characters. Search matches frame names, filenames, node keys and labels or source text without regard to case. Use `nextOffset` with `offset` for additional hits and `shapeIds` on a normal read for full content. Omitting `view` preserves the previous read format.
 - `activity` on a read needs a current frame or up to 64 shape IDs. Only share a brief user-facing task description. Keep private reasoning, source and credentials out of labels. For a known area without a read, send `board_activity` with `state: "working"`, `label` and either `shapeIds` (including a frame ID) or a page rectangle.
 
@@ -188,7 +220,7 @@ Use the frame ID from the creation receipt or `frame_list`. A filtered `board_re
 - Node references accept a saved `nodeKey` or a direct child shape ID. Use IDs for older flows and copied nodes with ambiguous keys. Use `relabel: {"validate":"Account verified?"}` to refit a card. The default small sans font is required for refitting.
 - `removeEdges` takes arrow IDs. `removeNodes` takes node references and also deletes incident arrows and their bindings. Preview a patch with top-level `dryRun: true` for counts and proposed bounds. Submit it again without the flag to save. An identical addition or relabel with the current revision returns `unchanged: true`. Locked nodes still reject repeated additions. A stale revision always fails.
 - Patches preserve unrelated cards, styles, IDs and existing frame dimensions unless growth is needed. New cards extend the flow. Longer labels can grow their cards and reroute obstructed connectors. The planner refuses a blocked route instead of moving unrelated content. Use `board_layout` only when you intend to rearrange the whole selection.
-- Use unrotated rectangles, diamonds and fully bound arc arrows within one frame. A steps frame with these shapes also works. Move separate text annotations outside the frame before patching. Locked targets, links across the boundary, mixed content and unsaved work can block a patch. The resulting flow may contain up to 499 cards and arrows combined.
+- Use unrotated rectangles, diamonds and fully bound arc arrows within one frame. A steps frame with these shapes also works. Move separate text annotations outside the frame before patching. Locked targets, arrows bound to annotations, links across the boundary and unsaved work can block a patch. The resulting flow may contain up to 499 cards, annotations and arrows combined.
 
 ### Editable source code in v0.12
 

@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { deserializeMessage } from '@modelcontextprotocol/sdk/shared/stdio.js';
 import { z } from 'zod';
+import { registerMaintenance } from './maintenance.mjs';
 import { registerLayout } from './layout.mjs';
 import { registerFrames } from './frames.mjs';
 import { registerShapes } from './shapes.mjs';
@@ -101,7 +102,7 @@ function registerBoards(server, store, thread, panels) {
     limit: z.int().min(1).max(500).optional(), offset: z.int().nonnegative().optional(),
   }, args => readBoard(store, thread, panels, args));
   registerDiagram(tool, documents, thread, panels, id);
-  tool('board_draw', 'Append editable items in one save. Omit frame x and y to append below content or use frame.relative. fit:true grows around items with 40px padding and blocks warnings. reflow:true shifts affected lower frames on growth. Use type code with code and language for source snippets. Connect boxes by key with connector from/to. dryRun checks manual layouts for collisions and clipping without saving. Use expectedRevision 0 ONLY to create a missing board. Use summary=true when IDs are unnecessary. Coordinates are page pixels or local to frameId. Up to 500 generated shapes.', {
+  tool('board_draw', 'Append editable items in one save. Omit frame x and y to append below content or use frame.relative. fit:true grows around items with 40px padding and blocks warnings. reflow:true shifts affected lower frames on growth. Place one code, box or notes item using item.relative {anchor,side} inside an existing frame instead of x,y. Use type code with code and language for source snippets. Connect boxes by key with connector from/to. dryRun checks manual layouts for collisions and clipping without saving. Use expectedRevision 0 ONLY to create a missing board. Use summary=true when IDs are unnecessary. Coordinates are page pixels or local to frameId. Up to 500 generated shapes.', {
     boardId: id.optional().describe('Defaults to default'), expectedRevision: z.int().nonnegative(),
     pageId: id.optional().describe('Required on multi-page boards unless frameId is set'), frameId: id.optional(),
     frame: frameSpec.optional(), fit: z.boolean().optional(), reflow: z.boolean().optional(), dryRun: z.boolean().optional(), summary: z.boolean().optional(), items: drawingItems,
@@ -134,6 +135,7 @@ function registerBoards(server, store, thread, panels) {
     boardId: id, expectedRevision: z.int().positive(), shapeIds: z.array(id).min(1).max(500),
     dx: z.number().finite(), dy: z.number().finite(),
   }, args => move(documents, thread, args), false);
+  registerMaintenance(tool, documents, thread, panels, id);
   registerLayout(tool, documents, thread, panels, id);
   registerShapes(tool, documents, thread, panels, id);
   registerFrames(tool, documents, thread, panels, id);
@@ -155,8 +157,8 @@ export function session(store, panels) {
       if (!peer) {
         if (line === 'ping') return `pong ${process.pid}`;
         const { threadId } = binding.parse(JSON.parse(line));
-        const server = new McpServer({ name: 't3-whiteboards', version: '0.14.0' }, {
-          instructions: 'Use board_list for current revisions and small selections. Wait for pending edits to be saved. Use board_diagram for fitted flowcharts, steps, comparisons or sequences with notes, frameId and patch to extend flows, board_draw for code or manual geometry, board_edit for changes, and filtered board_read for details. For longer work declare a short public activity on board_read or board_activity, then finish or clear it. Pass the current revision for writes. Never use a compact read as a snapshot.',
+        const server = new McpServer({ name: 't3-whiteboards', version: '0.15.0' }, {
+          instructions: 'Use board_list for current revisions and small selections. Wait for pending edits to be saved. Use board_diagram for fitted flowcharts, steps, comparisons or sequences with notes, frameId and patch to extend flows, board_draw for code or manual geometry, board_edit with replace for exact code edits, board_inspect for saved layout issues, board_repair for selected frame stacks, and filtered board_read for details. For longer work declare a short public activity on board_read or board_activity, then finish or clear it. Pass the current revision for writes. Never use a compact read as a snapshot.',
         });
         activity = registerBoards(server, store, threadId, panels);
         const [client, transport] = InMemoryTransport.createLinkedPair();

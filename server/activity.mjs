@@ -5,7 +5,7 @@ export const activityLabel = z.string().trim().min(1).max(56).regex(/^[^\p{Cc}\p
 const lease = 30_000;
 const reviewLease = 12_000;
 const flash = 2_200;
-const actions = new Set(['board_draw', 'board_diagram', 'board_edit', 'board_move', 'board_layout', 'frame_update', 'frame_create']);
+const actions = new Set(['board_repair', 'board_draw', 'board_diagram', 'board_edit', 'board_move', 'board_layout', 'frame_update', 'frame_create']);
 const coord = z.number().min(-1e7).max(1e7);
 const length = z.number().positive().max(1e5);
 
@@ -131,13 +131,16 @@ export function registerActivity(tool, store, thread, hub, id) {
         }
         return;
       }
-      if (!actions.has(name) || args.dryRun || result.unchanged) return;
+      if (!actions.has(name) || args.dryRun || result.dryRun || result.unchanged) return;
       const { boardId, revision } = result;
       const task = tasks.get(boardId);
       if (task && !task.inferred) return;
       if (task) end(boardId);
       const frameId = result.frameId ?? args.frameId;
-      const ids = result.shapeIds ?? args.shapeIds;
+      const moves = result.moves ?? result.plans?.flatMap(plan => plan.moves) ?? [];
+      const targets = result.shapeIds ?? args.shapeIds ?? [];
+      const primary = frameId && (!targets.length || moves.length) ? [frameId] : [];
+      const ids = [...new Set([...primary, ...targets, ...moves.map(m => m.id)])];
       const shapeIds = ids?.length && ids.length <= 64 ? ids : frameId && [frameId];
       if (shapeIds) send(boardId, { state: 'done', label: 'Updated', agent: 'Agent', shapeIds, revision });
     },

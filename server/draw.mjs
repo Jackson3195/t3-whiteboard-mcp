@@ -1,4 +1,5 @@
-import { frameOrigin, anchorFor, beside, relativeSpec, planFrame, requirePlacement, frameRect } from './placement.mjs';
+import { codeSize } from '../shared/code.mjs';
+import { obstacles, intersects, relativePosition, frameOrigin, anchorFor, beside, relativeSpec, planFrame, requirePlacement, frameRect } from './placement.mjs';
 import { codeFields, setCode } from './code.mjs';
 import { preflight } from './preflight.mjs';
 import { documentFor, schema } from './document.mjs';
@@ -11,6 +12,7 @@ const length = z.number().positive().max(1e5);
 const color = z.enum(DefaultColorStyle.values);
 const label = z.string().trim().min(1).max(2000);
 const origin = { x: coord, y: coord };
+const position = { x: coord.optional(), y: coord.optional(), relative: relativePosition.optional() };
 const key = label.max(80);
 const participant = label.max(30);
 const message = z.strictObject({
@@ -18,16 +20,16 @@ const message = z.strictObject({
 });
 
 export const drawingItems = z.array(z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('code'), ...origin, ...codeFields }),
+  z.strictObject({ type: z.literal('code'), ...position, ...codeFields }),
   z.strictObject({ type: z.literal('text'), ...origin, text: label, color: color.optional(),
     size: z.enum(['s', 'm', 'l', 'xl']).optional() }),
   z.strictObject({ type: z.literal('connector'), from: key, to: key,
     text: label.optional(), color: color.optional(), bend: coord.optional() }),
-  z.strictObject({ type: z.literal('box'), ...origin, key: key.optional(), geo: z.enum(['rectangle', 'diamond']).optional(), w: length, h: length,
+  z.strictObject({ type: z.literal('box'), ...position, key: key.optional(), geo: z.enum(['rectangle', 'diamond']).optional(), w: length, h: length,
     text: label.optional(), color: color.optional() }),
   z.strictObject({ type: z.literal('arrow'), ...origin, x2: coord, y2: coord,
     text: label.optional(), color: color.optional(), dashed: z.boolean().optional() }),
-  z.strictObject({ type: z.literal('notes'), ...origin,
+  z.strictObject({ type: z.literal('notes'), ...position,
     rows: z.array(z.array(label.max(180)).min(1).max(50)).min(1).max(100),
     colors: z.array(color).min(1).max(50).optional().describe('Sticky colors by column, repeating'),
     height: length.min(200).optional().describe('Height of each note, default 200. Use suggestedNoteHeights from dryRun.'),
@@ -37,7 +39,9 @@ export const drawingItems = z.array(z.discriminatedUnion('type', [
     phases: z.array(z.strictObject({
       name: label.max(24), messages: z.array(message).min(1).max(100),
     })).min(1).max(50) }),
-])).min(1).max(500);
+])).min(1).max(500).refine(items => items.every(i => i.type === 'connector' ||
+  (i.relative ? items.length === 1 && i.x === undefined && i.y === undefined :
+    i.x !== undefined && i.y !== undefined)), 'Supply x and y, or one relative item without coordinates.');
 
 function sequence({ x, y, participants, phases }, box, arrow) {
   if (new Set(participants).size !== participants.length) throw new Error('Duplicate participant.');
@@ -186,10 +190,44 @@ export function appendFrame(doc, pageId, { name, x, y, w, h }) {
   return frame.id;
 }
 
+// Resolve a single lane before appending anything. The normal fit and
+// preflight path checks the final placement again, including label height.
+async function relativeDraw(doc, args, panels, thread) {
+  const [{ relative: { anchor, side }, ...item }] = args.items;
+  const parentId = doc.shape(anchor).parentId;
+  if (doc.records[parentId]?.type !== 'frame') {
+    throw new Error('Use a child of a page frame as the item anchor. To position a new frame, use frame.relative.');
+  }
+  const frame = doc.frame(parentId, true);
+  if (frame.rotation || !frame.parentId.startsWith('page:') || args.frame || args.fit === false ||
+      (args.frameId && frame.id !== args.frameId)) throw new Error('Choose one unrotated page frame containing the anchor and leave fit enabled.');
+  const { pageId } = doc.target(args.pageId, frame.id);
+  const boxes = await obstacles(doc, frame.id, doc.children(frame.id), panels, thread);
+  const a = boxes.get(anchor);
+  const target = { x: a.x, y: a.y, w: item.w, h: item.h };
+  if (item.type === 'code') Object.assign(target, codeSize(item.code, item));
+  if (item.type === 'notes') {
+    target.w = (Math.max(...item.rows.map(row => row.length)) - 1) * 224 + 200;
+    target.h = (item.rows.length - 1) * (item.rowHeight ?? (item.height ?? 200) + 24) + (item.height ?? 200);
+  }
+  const [axis, size] = ['above','below'].includes(side) ? ['y','h'] : ['x','w'];
+  const forward = side === 'rightOf' || side === 'below';
+  const past = b => forward ? b[axis] + b[size] + 40 : b[axis] - target[size] - 40;
+  target[axis] = past(a);
+  const sorted = [...boxes.values()].sort((b,c) => forward ? b[axis]-c[axis] : c[axis]+c[size]-b[axis]-b[size]);
+  for (const b of sorted) {
+    if (intersects(target, {x:b.x-40,y:b.y-40,w:b.w+80,h:b.h+80})) target[axis] = past(b);
+  }
+  const {x,y} = target;
+  if (Math.min(x,y) < 0 || Math.max(x+target.w,y+target.h) > 100000) throw new Error('No space in this direction. Try another side.');
+  return drawBatch(doc, pageId, { ...args, frameId:frame.id, fit:true, items:[{...item,x,y}] }, thread, panels);
+}
+
 export function draw(store, thread, args, panels) {
   const { frame } = args;
   if (frame && args.frameId) throw new Error('Use either frame or frameId.');
   const doc = documentFor(store, thread, args);
+  if (args.items[0].relative) return relativeDraw(doc, args, panels, thread);
   const anchor = frame && anchorFor(doc, args.pageId, frame);
   const { pageId } = doc.target(anchor?.parentId ?? args.pageId, args.frameId);
   if (args.reflow && !args.frameId) throw new Error('Reflow needs an existing frameId.');

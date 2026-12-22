@@ -14,10 +14,12 @@ export function readGraph({ boardId, revision, snapshot }, frameId) {
   const frame = doc.frame(frameId);
   const children = doc.children(frameId);
   const inside = new Set(children.map(s => s.id));
+  let patchable = true;
   const annotations = [], cards = [], arrows = [];
   const counts = new Map();
   for (const s of children) {
     if (codeOptions(s) || ['text', 'note'].includes(s.type)) {
+      if (s.type === 'text' || s.rotation) patchable = false;
       annotations.push([s.id, codeOptions(s) ? 'code' : s.type]);
     } else if (s.type === 'geo' && ['rectangle', 'diamond'].includes(s.props.geo) && !s.rotation) {
       cards.push(s);
@@ -50,5 +52,5 @@ export function readGraph({ boardId, revision, snapshot }, frameId) {
   const locked = children.filter(s => doc.locations.get(s.id).locked).map(s => refs.get(s.id) ?? s.id);
   // The creation direction can be stale after manual edits or re-layout.
   return { boardId, revision, frameId, name: frame.props.name, nodes, edges,
-    ...(locked.length && { locked }), ...(annotations.length && { annotations, patchable: false }) };
+    ...(locked.length && { locked }), ...(annotations.length && { annotations, patchable }) };
 }

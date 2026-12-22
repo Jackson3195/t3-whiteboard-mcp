@@ -1037,3 +1037,165 @@ test('a different editor build offers tab reload and keeps it disabled during a 
   await reload.waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
 });
+
+test('v0.15 preview dismiss, stale revision, apply locally, undo and save', async t => {
+  const {page,call,button,store,errors}=await openPanel(t);
+  const boardId='default';
+  const add=(name,y,expectedRevision)=>call('frame_create',{boardId,name,y,x:0,w:360,h:180,expectedRevision});
+  const {frameId:a}=await add('Alpha',0,1);
+  const {frameId:b}=await add('Beta',200,2);
+  const preview=expectedRevision=>call('board_repair',{boardId,expectedRevision,frameIds:[a,b],mode:'preview'});
+  const saved=()=>store.read('panel',boardId);
+  const ghost=page.locator('.repair-layer > div');
+  await page.getByText('· v3').waitFor();
+  const before=saved();
+  assert.equal((await preview(3)).moves[0].y,340);
+  await ghost.waitFor();
+  await button('Dismiss').click();
+  await ghost.waitFor({state:'detached'});
+  await preview(3);
+  await call('frame_update',{boardId,expectedRevision:3,frameId:a,name:'Changed'});
+  await page.getByText(/Repair preview closed/).waitFor();
+  assert.equal(await ghost.count(),0);
+  await button('Dismiss').click();
+  await page.getByText('· v4').waitFor();
+  const beta=page.locator('.tl-shape[data-shape-id="'+b+'"]').first();
+  const y=async ()=>(await beta.boundingBox()).y;
+  const start=await y();
+  await preview(4);
+  await button('Apply locally').click();
+  await page.getByText(/Unsaved/).first().waitFor();
+  assert((await y())>start);
+  assert.equal(saved().snapshot.store[b].y,before.snapshot.store[b].y);
+  await page.keyboard.press('Meta+z');
+  await page.waitForTimeout(100);
+  assert.equal(await y(),start);
+  await page.reload();
+  await page.getByText('· v4').waitFor();
+  await preview(4);
+  await button('Apply locally').click();
+  await button('Save').click();
+  await page.getByText('· v5').waitFor();
+  assert.equal(saved().snapshot.store[b].y,340);
+  assert.deepEqual(errors,[]);
+});
+
+test('v0.15 Follow names the target, yields to a pan and ignores later reads and saves', async t => {
+  const {page,call,button,errors}=await openPanel(t);
+  const boardId='default';
+  const add=(name,x,expectedRevision)=>call('frame_create',{boardId,name,x,y:0,w:360,h:180,expectedRevision});
+  const {frameId:a}=await add('Start',0,1);
+  const {frameId:b}=await add('Delivery',6000,2);
+  await page.getByText('· v3').waitFor();
+  const read=frameId=>call('board_read',{boardId,frameId});
+  await call('frame_focus',{boardId,frameId:a});
+  await read(b);
+  await button('Jump to agent').waitFor();
+  await page.locator('.presence-chip').getByText(/Delivery/).waitFor();
+  await button('Follow agent').click();
+  await page.locator('.presence-box').waitFor();
+  await page.mouse.move(240,440);
+  await page.mouse.wheel(0,180);
+  await button('Follow agent').waitFor();
+  const pos=async()=>page.locator('.tl-shape[data-shape-id="'+b+'"]').first().boundingBox();
+  const manual=await pos();
+  await read(a);
+  await button('Jump to agent').waitFor();
+  await call('frame_update',{boardId,frameId:a,expectedRevision:3,name:'New name'});
+  await page.getByText('· v4').waitFor();
+  assert.deepEqual(await pos(),manual);
+  assert(await button('Save').isDisabled());
+  assert.deepEqual(errors,[]);
+});
+
+test('v0.15 reflow activity includes the edited frame before moved neighbours', async t=>{
+  const {page,call}=await openPanel(t);
+  const boardId='default';
+  const {frameId}=await call('board_diagram',{boardId,frame:'Edited flow',expectedRevision:1,
+    diagram:{nodes:{a:'One',b:'Two'},edges:[['a','b']]}});
+  await call('frame_create',{boardId,name:'Lower frame',w:300,h:180,expectedRevision:2,
+    relative:{anchor:frameId,side:'below'}});
+  const result=await call('board_diagram',{boardId,frameId,expectedRevision:3,reflow:true,
+    patch:{addNodes:{c:'Third'},addEdges:[['b','c']]}});
+  assert.equal(result.moves.length,1);
+  await page.getByText('· v4',{exact:true}).waitFor();
+  await page.locator('.presence-chip[title*="Edited flow, Lower frame"]').waitFor({timeout:1600});
+});
+
+test('v0.15 Follow does not replay another agent when the current one finishes', async t=>{
+  const {page,call,store,panels,button}=await openPanel(t);
+  const boardId='default';
+  const {frameId:a}=await call('frame_create',{boardId,expectedRevision:1,name:'A',x:0,y:0,w:360,h:180});
+  const {frameId:b}=await call('frame_create',{boardId,expectedRevision:2,name:'B',x:5000,y:0,w:360,h:180});
+  await page.getByText('· v3',{exact:true}).waitFor();
+  const peer=session(store,panels);
+  t.after(()=>peer.close());
+  await peer.handle(JSON.stringify({threadId:'panel'}));
+  let id=0;
+  async function second(state) {
+    const {result}=JSON.parse(await peer.handle(JSON.stringify({jsonrpc:'2.0',id:++id,method:'tools/call',
+      params:{name:'board_activity',arguments:{boardId,state,label:'Second agent',shapeIds:[b]}}})));
+    assert.equal(result.structuredContent.sent,1);
+  }
+  await call('board_activity',{boardId,state:'working',shapeIds:[a],label:'First agent'});
+  await button('Follow agent').click();
+  await second('working');
+  const first=page.locator('.presence-chip').filter({hasText:'First agent'});
+  await first.getByText('Jump to agent').waitFor();
+  await second('finish');
+  await page.getByText('Finished',{exact:true}).waitFor();
+  await page.getByText('Finished',{exact:true}).waitFor({state:'detached'});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await first.getByText('Jump to agent').count(),1);
+  assert(await button('Stop following agent').isVisible());
+});
+
+test('v0.15 Follow catches activity announced before sync and survives automatic camera changes', async t=>{
+  const {page,call,button}=await openPanel(t);
+  const boardId='default';
+  await button('Follow agent').click();
+  const add=(name,x,expectedRevision)=>call('frame_create',{boardId,name,x,y:0,w:300,h:200,expectedRevision});
+  const {frameId:a}=await add('A',0,1);
+  await page.getByText('· v2',{exact:true}).waitFor();
+  await call('frame_focus',{boardId,frameId:a});
+  await page.waitForTimeout(100);
+  assert(await button('Stop following agent').isVisible());
+  // Hold a gesture across the notification so the viewer must sync later.
+  await page.mouse.move(240,400);
+  await page.mouse.down();
+  const {frameId:b}=await add('B',5000,2);
+  await call('board_activity',{boardId,state:'working',shapeIds:[b],label:'New section'});
+  await page.mouse.up();
+  await page.getByText('· v3',{exact:true}).waitFor();
+  await page.locator('.presence-chip').filter({hasText:'New section'}).waitFor();
+  await page.locator('.presence-box').waitFor();
+  await call('frame_focus',{boardId,frameId:a});
+  await button('Jump to agent').waitFor();
+  assert(await button('Stop following agent').isVisible());
+});
+
+test('v0.15 offscreen preview can be revealed and saved inspection ignores a local draft', async t=>{
+  const {page,button,call,store,errors}=await openPanel(t);
+  const boardId='default';
+  const {frameId:a}=await call('board_draw',{boardId,expectedRevision:1,
+    frame:{name:'Upper',x:0,y:0,w:360,h:180},fit:false,
+    items:[{type:'box',x:40,y:40,w:400,h:80,text:'Check saved overflow'}]});
+  const {frameId:b}=await call('frame_create',{boardId,expectedRevision:2,name:'Lower',x:0,y:200,w:360,h:180});
+  const {frameId:outside}=await call('frame_create',{boardId,expectedRevision:3,name:'Away',x:5000,y:0,w:360,h:180});
+  await call('frame_focus',{boardId,frameId:outside});
+  const before=store.read('panel',boardId);
+  const preview=await call('board_repair',{boardId,frameIds:[a,b],mode:'preview',expectedRevision:4});
+  assert.equal(preview.dryRun,true);
+  assert.equal(preview.unchanged,undefined);
+  await button('Show 2 offscreen').click();
+  await button('Show 2 offscreen').waitFor({state:'detached'});
+  await button('Apply locally').click();
+  await page.getByText(/Unsaved/).first().waitFor();
+  const report=await call('board_inspect',{boardId});
+  assert.equal(report.revision,4);
+  assert.equal(report.unmeasured,0);
+  assert.deepEqual(report.issues.map(i=>i.kind).sort(),['frame-gap','outside-frame']);
+  assert.deepEqual(store.read('panel',boardId),before);
+  assert(await button('Save').isEnabled());
+  assert.deepEqual(errors,[]);
+});

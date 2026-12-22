@@ -1,3 +1,13 @@
+// Store listeners can run after a programmatic camera change. Recognise
+// the exact camera record written by the app, even when delivery is deferred.
+const automatic = new WeakMap();
+export function rememberCamera(editor) {
+  automatic.set(editor, editor.getCamera());
+}
+export function isAutomaticCamera(editor) {
+  return automatic.get(editor) === editor.getCamera();
+}
+
 // Find the largest usable zoom between measured pieces of editor chrome.
 // For each pair of horizontal limits, merge the blocked vertical intervals.
 export function focusFrame(editor, bounds) {
@@ -31,4 +41,5 @@ export function focusFrame(editor, bounds) {
   const steps = editor.getCameraOptions().zoomSteps;
   const z = Math.max(steps[0] * editor.getBaseZoom(), Math.min(best.z, steps.at(-1) * editor.getBaseZoom()));
   editor.setCamera({ x: best.x / z - bounds.center.x, y: best.y / z - bounds.center.y, z });
+  rememberCamera(editor);
 }

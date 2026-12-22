@@ -7,7 +7,7 @@ archive=t3-whiteboard-mcp-macos.zip
 git archive --format=zip --prefix=t3-whiteboard-mcp/ --output="dist/$archive" HEAD -- \
   .gitignore README.md INSTALL.md UPGRADE.md FRAMES.md PLAN.md package.json package-lock.json \
   editor helper scripts server shared skills test \
-  review/PERFORMANCE.md review/benchmark.mjs review/flow-benchmark.mjs \
+  review/PERFORMANCE.md review/benchmark.mjs review/flow-benchmark.mjs review/edit-benchmark.mjs \
   review/v010/cases.mjs review/v010/lab.mjs review/verification
 cd dist
 shasum -a 256 "$archive" > "$archive.sha256"

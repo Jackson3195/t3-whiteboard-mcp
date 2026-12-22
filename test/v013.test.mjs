@@ -69,8 +69,8 @@ test('search previews page matches by file, text, key and name without leaking f
   assert.match((await search('needle')).hits[0].preview,/needle/);
   const mixed = await graph();
   assert.equal(mixed.annotations.length,2);
-  assert.equal(mixed.patchable,false);
-  await assert.rejects(change('board_diagram',{frameId,patch:{relabel:{login:'Sign in'}}}),/only unrotated cards/);
+  assert.equal(mixed.patchable,true);
+  await assert.rejects(change('board_diagram',{frameId,patch:{removeNodes:[shapeIds[0]]}}),/fixed annotation/);
   assert.deepEqual(await graph(),mixed);
   assert.equal((await call('board_read',{boardId,shapeIds:[shapeIds[0]]})).shapes[0].code,code);
   await assert.rejects(search(undefined),/search term/);
