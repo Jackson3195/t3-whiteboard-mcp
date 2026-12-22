@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { readGraph } from './graph.mjs';
 import { codeOptions } from '../shared/code.mjs';
 import { indexDocument } from './document.mjs';
@@ -54,6 +55,7 @@ function matchPreview(shape, query) {
 
 export function readBoard(store, thread, panels, args) {
   const { boardId, revision, compact, scope, panelId, frameId, pageId, type, search, shapeIds, offset = 0 } = args;
+  if (args.sinceRevision !== undefined) return changesSince(store,thread,args);
   if (args.view === 'graph') {
     if (!frameId || scope || panelId || pageId || type || search || shapeIds || args.limit ||
         args.offset !== undefined || compact === false) throw new Error('Use view graph with a frameId and no other filters.');
@@ -67,6 +69,12 @@ export function readBoard(store, thread, panels, args) {
   if (filtered && compact === false) throw new Error('Filtered reads return compact shapes only.');
   const board = store.read(thread, boardId, revision);
   if (!filtered && !compact) return board;
+  return project(board,panels,thread,args,filtered);
+}
+
+function project(board,panels,thread,args,filtered,limit=args.limit ?? 500) {
+  const { boardId, scope, panelId, frameId, pageId, type, search, shapeIds, offset = 0 } = args;
+  const previews = args.view === 'preview';
   const { snapshot, ...info } = board;
   const records = Object.values(snapshot.store ?? {});
   const pages = records.filter(r => r.typeName === 'page' && (!pageId || r.id === pageId))
@@ -104,7 +112,7 @@ export function readBoard(store, thread, panels, args) {
       return true;
     });
     info.total = rows.length;
-    const end = offset + (args.limit ?? 500);
+    const end = offset + limit;
     if (end < rows.length) info.nextOffset = end;
     rows = rows.slice(offset, end);
     if (previews) return { ...info, hits: rows.map(r => matches.get(r.id)) };
@@ -115,4 +123,61 @@ export function readBoard(store, thread, panels, args) {
     id: b.id, fromId: b.fromId, toId: b.toId, terminal: b.props?.terminal,
   }));
   return { ...info, pages, shapes: rows.map(compactShape), bindings };
+}
+
+// Compare pinned projections, including bindings removed when an endpoint
+// leaves the frame. An omitted collection has no changes. Never pass a
+// truncated projection off as a complete cache.
+function changesSince(store,thread,args) {
+  const {boardId,revision,sinceRevision,frameId} = args;
+  if (args.compact===false || Object.keys(args).some(k=>!['boardId','revision','sinceRevision','frameId','compact'].includes(k))) {
+    throw new Error('sinceRevision accepts a compact board or frameId, and an optional target revision only.');
+  }
+  const now = store.read(thread,boardId,revision);
+  if (sinceRevision>now.revision) throw new Error('sinceRevision exceeds the target revision.');
+  const meta = {boardId,sinceRevision,revision:now.revision,name:now.name,frameId,compactOnly:true};
+  const refresh = reason=>({...meta,mode:'refresh',reason});
+  if (frameId && now.snapshot.store?.[frameId]?.type!=='frame') return refresh('Frame missing. Refresh the board.');
+  const scoped = board=>project(board,null,thread,args,!!frameId,Infinity);
+  const current = scoped(now);
+  const bytes = value=>Buffer.byteLength(JSON.stringify(value));
+  // A regular frame read contains descendants only. Keep the root separate
+  // from that cache, but surface its own geometry and title when changed.
+  const root = frameId && now.snapshot.store[frameId];
+  const full = {...current,...meta,mode:'full'};
+  if (root) full.frame = compactShape(root);
+  const max = 1024*1024;
+  const fallback = ()=>bytes(full)<=max ? full : refresh('Read the current revision in pages.');
+  let before;
+  try {
+    before = store.read(thread,boardId,sinceRevision);
+  } catch (error) {
+    if (error.details?.error!=='BOARD_NOT_FOUND') throw error;
+    return fallback();
+  }
+  if (frameId && before.snapshot.store?.[frameId]?.type!=='frame') return fallback();
+  const base = scoped(before);
+  const delta = {...meta,mode:'delta'};
+  const hidden = [];
+  if (root && !isDeepStrictEqual(root,before.snapshot.store[frameId])) {
+    delta.frame = full.frame;
+    if (isDeepStrictEqual(delta.frame,compactShape(before.snapshot.store[frameId]))) hidden.push(frameId);
+  }
+  for (const key of ['pages','shapes','bindings']) {
+    const old = new Map(base[key].map(r=>[r.id,r]));
+    const upsert = [];
+    for (const row of current[key]) {
+      if (!isDeepStrictEqual(row,old.get(row.id))) upsert.push(row);
+      else if (!isDeepStrictEqual(before.snapshot.store[row.id],now.snapshot.store[row.id])) hidden.push(row.id);
+      old.delete(row.id);
+    }
+    if (upsert.length || old.size) delta[key] = {upsert,remove:[...old.keys()]};
+  }
+  if (hidden.length) {
+    delta.unrepresented = {count:hidden.length,ids:hidden.slice(0,50)};
+    full.unrepresented = delta.unrepresented;
+  }
+  const size = bytes(delta);
+  if (size>max || size>=bytes(full)) return fallback();
+  return delta;
 }

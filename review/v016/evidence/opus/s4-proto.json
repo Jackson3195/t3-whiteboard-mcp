@@ -1,0 +1,74 @@
+{
+  "draw": {
+    "counts": {
+      "resized": 1,
+      "added": 2
+    },
+    "ghosts": [
+      "added",
+      "added",
+      "resized"
+    ],
+    "row": {
+      "name": "board_draw",
+      "in": 289,
+      "out": 341,
+      "ms": 13.4
+    },
+    "untouched": true,
+    "primaryDisabled": true
+  },
+  "apply": {
+    "revisions": 1,
+    "exactIds": true,
+    "ghostsAfter": [],
+    "notice": [
+      "Repair preview closed because the board, connection or page changed. Request a new preview."
+    ]
+  },
+  "applyTwice": "Unknown or replaced plan. Preview again.",
+  "move": {
+    "counts": {
+      "moved": 1
+    },
+    "ghosts": [
+      "moved"
+    ],
+    "note": "bound arrow follows but is not listed"
+  },
+  "edit": {
+    "counts": {
+      "edited": 1
+    },
+    "ghosts": [
+      "edited"
+    ]
+  },
+  "styleOnly": {
+    "styled": 1
+  },
+  "remove": {
+    "counts": {
+      "removed": 1
+    },
+    "ghosts": [
+      "removed"
+    ]
+  },
+  "replacedPlan": "Unknown or replaced plan. Preview again.",
+  "newerRevision": {
+    "ghosts": [],
+    "apply": "Revision conflict. Read the latest board before saving."
+  },
+  "applyAfterUserDismissed": "SAVED r4",
+  "localDraft": {
+    "ghosts": [],
+    "apply": "This board has unsaved panel edits."
+  },
+  "otherPage": "Open the page to preview its changes.",
+  "large": {
+    "ms": 23.6,
+    "ghosts": 301
+  },
+  "largeDirectMs": 13.4
+}

@@ -1,0 +1,105 @@
+{
+  "shown": {
+    "ghosts": 1,
+    "notice": [],
+    "primaryDisabled": true,
+    "revisions": 0
+  },
+  "newerRevision": {
+    "ghosts": 0,
+    "notice": [
+      "Repair preview closed because the board, connection or page changed. Request a new preview."
+    ],
+    "primaryDisabled": true
+  },
+  "agentApplyWhileShown": {
+    "ok": true,
+    "ghosts": 0,
+    "notice": [
+      "Repair preview closed because the board, connection or page changed. Request a new preview."
+    ],
+    "primaryDisabled": true
+  },
+  "reload": {
+    "ghosts": 0,
+    "notice": [],
+    "primaryDisabled": true
+  },
+  "localEdit": {
+    "ghosts": 0,
+    "notice": [
+      "Repair preview closed because the board, connection or page changed. Request a new preview."
+    ],
+    "primaryDisabled": false
+  },
+  "applyDuringDraft": {
+    "ok": false,
+    "error": "This board has unsaved panel edits."
+  },
+  "applyLocally": {
+    "ghosts": 0,
+    "notice": [],
+    "primaryDisabled": false,
+    "savedRevisions": 0,
+    "agent": "This board has unsaved panel edits."
+  },
+  "panelInfoAfterApply": [
+    "boardId",
+    "revision",
+    "unsaved",
+    "selectedShapeIds",
+    "selectionCount",
+    "selectionOverflow",
+    "path",
+    "panelId",
+    "activitySubscribed",
+    "activityVisible",
+    "editorBuild",
+    "outdated",
+    "stale"
+  ],
+  "dismiss": {
+    "ghosts": 0,
+    "notice": [],
+    "primaryDisabled": true
+  },
+  "dismissVisibleToAgent": false,
+  "panelKeys": [
+    "boardId",
+    "revision",
+    "unsaved",
+    "selectedShapeIds",
+    "selectionCount",
+    "selectionOverflow",
+    "selection",
+    "path",
+    "panelId",
+    "activitySubscribed",
+    "activityVisible",
+    "editorBuild",
+    "outdated"
+  ],
+  "twoViewers": "Multiple panels match. Specify panelId from board_list.",
+  "oldRevisionPreview": "Revision conflict. Read the latest board before saving.",
+  "noViewer": "Open a live side panel for this board first.",
+  "drawDryRun": [
+    "boardId",
+    "revision",
+    "dryRun",
+    "warnings",
+    "suggestedNoteHeights",
+    "examples",
+    "frameBounds",
+    "moves",
+    "issues"
+  ],
+  "editDryRun": [
+    "boardId",
+    "revision",
+    "unchanged",
+    "dryRun",
+    "shapeIds"
+  ],
+  "deleteDryRun": "MCP error -32602: Input validation error: Invalid arguments for tool board_delete: Unrecognized key: \"dryRun\"",
+  "moveDryRun": "MCP error -32602: Input validation error: Invalid arguments for tool board_move: Unrecognized key: \"dryRun\""
+}

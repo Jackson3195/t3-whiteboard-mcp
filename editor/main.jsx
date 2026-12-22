@@ -84,7 +84,7 @@ function Workspace({ initial }) {
     // interceptor. Protect this draft before the remount or any queued context.
     if (revision) {
       changes.current++;
-      if (inPanel) app.markDirty();
+      if (inPanel) app.setUnsaved(true);
     }
     setRemote(0);
     setEditor(undefined);
@@ -210,7 +210,7 @@ function Workspace({ initial }) {
     // the next animation frame when ordinary store listeners would fire.
     const stopChanges = ed.store.addHistoryInterceptor(({ changes: diff }, source) => {
       if (source === 'remote' || !ed.store.filterChangesByScope(diff, 'document')) return;
-      if (inPanel && changes.current === cleanAt.current) app.markDirty();
+      if (inPanel && changes.current === cleanAt.current) app.setUnsaved(true);
       changes.current++;
       setDirty(true);
     });
@@ -309,6 +309,11 @@ function Workspace({ initial }) {
         follow={follow} setFollow={setFollow} onError={setError}/>}
       {preview && editor && board && <RepairPreview editor={editor} plan={preview} board={board}
         blocked={dirty || newer || remote > board.revision || context.disconnected || context.expired}
+        onRollback={() => {
+          cleanAt.current = changes.current;
+          setDirty(false);
+          app.setUnsaved(false);
+        }}
         dismiss={() => setPreview(null)} onError={setError}/>}
       {selection.length > 0 && !panel && <div className="selection">
         <span>{selection.length} selected</span>

@@ -1,0 +1,237 @@
+{
+  "insertAbove/replace": {
+    "want": [
+      6
+    ],
+    "got": [
+      6
+    ],
+    "verdict": "ok"
+  },
+  "insertAbove/full": {
+    "want": [
+      6
+    ],
+    "got": [
+      6
+    ],
+    "verdict": "ok"
+  },
+  "deleteAbove/replace": {
+    "want": [
+      4
+    ],
+    "got": [
+      4
+    ],
+    "verdict": "ok"
+  },
+  "deleteAbove/full": {
+    "want": [
+      4
+    ],
+    "got": [
+      4
+    ],
+    "verdict": "ok"
+  },
+  "appendBelow/full": {
+    "want": [
+      3
+    ],
+    "got": [
+      3
+    ],
+    "verdict": "ok"
+  },
+  "insertBeforeHighlighted/replace": {
+    "want": [
+      4
+    ],
+    "got": [
+      4
+    ],
+    "verdict": "ok"
+  },
+  "insertAfterHighlighted/replace": {
+    "want": [
+      3
+    ],
+    "got": [
+      3
+    ],
+    "verdict": "ok"
+  },
+  "blankHighlighted,insertBlank/full": {
+    "want": "refuse",
+    "got": "refuse",
+    "verdict": "ok"
+  },
+  "blankHighlighted,insertFar/full": {
+    "want": [
+      5
+    ],
+    "got": [
+      5
+    ],
+    "verdict": "ok"
+  },
+  "dupLines,deleteOne/full": {
+    "want": "refuse",
+    "got": "refuse",
+    "verdict": "ok"
+  },
+  "dupLines,deleteFirst/replace": {
+    "want": [
+      2
+    ],
+    "got": [
+      2
+    ],
+    "verdict": "ok"
+  },
+  "deleteHighlighted/replace": {
+    "want": "refuse",
+    "got": "refuse",
+    "verdict": "ok"
+  },
+  "splitHighlighted/replace": {
+    "want": "refuse",
+    "got": "refuse",
+    "verdict": "ok"
+  },
+  "joinHighlighted/replace": {
+    "want": "refuse",
+    "got": "refuse",
+    "verdict": "ok"
+  },
+  "sameCountRename/full": {
+    "want": [
+      3,
+      5
+    ],
+    "got": [
+      3,
+      5
+    ],
+    "verdict": "ok"
+  },
+  "sameCountReorder/full": {
+    "want": "1 or refuse",
+    "got": [
+      1
+    ],
+    "verdict": "ok"
+  },
+  "sameCountInsertDelete/full": {
+    "want": "3 or refuse",
+    "got": [
+      3
+    ],
+    "verdict": "ok"
+  },
+  "sameCountInsertDelete/replace": {
+    "want": "3 or refuse",
+    "got": "refuse",
+    "verdict": "ok"
+  },
+  "twoHunks/full": {
+    "want": [
+      4
+    ],
+    "got": [
+      4
+    ],
+    "verdict": "ok"
+  },
+  "range/full": {
+    "want": [
+      3,
+      4,
+      5
+    ],
+    "got": [
+      3,
+      4,
+      5
+    ],
+    "verdict": "ok"
+  },
+  "insertInsideRange/replace": {
+    "want": [
+      2,
+      3,
+      5
+    ],
+    "got": [
+      2,
+      3,
+      5
+    ],
+    "verdict": "ok"
+  },
+  "duplicateHighlights/full": {
+    "want": [
+      4,
+      6
+    ],
+    "got": [
+      4,
+      6
+    ],
+    "verdict": "ok"
+  },
+  "beyondEnd/full": {
+    "want": "refuse",
+    "got": "refuse",
+    "verdict": "ok"
+  },
+  "trailingNewline/full": {
+    "want": [
+      6
+    ],
+    "got": [
+      6
+    ],
+    "verdict": "ok"
+  },
+  "crlf/full": {
+    "want": [
+      6
+    ],
+    "got": [
+      6
+    ],
+    "verdict": "ok"
+  },
+  "crlfToLf/full": {
+    "want": [
+      5
+    ],
+    "got": [
+      5
+    ],
+    "verdict": "ok"
+  },
+  "explicitWins/full": {
+    "want": [
+      1
+    ],
+    "got": [
+      1
+    ],
+    "verdict": "ok"
+  },
+  "storedDuplicates": [
+    2,
+    2
+  ],
+  "typedInEditor": {
+    "source": "new\na\nb\nc",
+    "highlight": [
+      2
+    ],
+    "revision": 2,
+    "highlightedText": "a"
+  }
+}

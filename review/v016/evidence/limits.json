@@ -1,0 +1,54 @@
+{
+  "before": {
+    "sameEdge": "repaired once",
+    "header": "repaired once",
+    "aligned": "repaired once",
+    "boundary": "refused",
+    "excessive": "refused",
+    "drift": "refused",
+    "bridge": "refused",
+    "thinOverlap": "refused",
+    "swap": [
+      1
+    ],
+    "duplicates": "refused",
+    "deletionAbove": "refused",
+    "blankLine": "refused",
+    "newlineBelow": "refused",
+    "removedMark": "refused",
+    "changedMark": "refused",
+    "ambiguousFind": "refused",
+    "unicode": "refused"
+  },
+  "after": {
+    "sameEdge": "repaired once",
+    "header": "repaired once",
+    "aligned": "repaired once",
+    "boundary": "repaired once",
+    "excessive": "refused",
+    "drift": "refused",
+    "bridge": "refused",
+    "thinOverlap": "refused",
+    "narrowPreview": "refused",
+    "swap": "refused",
+    "duplicates": [
+      3,
+      4
+    ],
+    "deletionAbove": [
+      2
+    ],
+    "blankLine": [
+      3
+    ],
+    "newlineBelow": [
+      1
+    ],
+    "removedMark": "refused",
+    "changedMark": "refused",
+    "ambiguousFind": "refused",
+    "unicode": [
+      3
+    ]
+  }
+}

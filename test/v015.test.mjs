@@ -90,7 +90,7 @@ test('exact edits preserve code, reject ambiguity, guard highlights, and allow u
   const before=read();
   for(const find of ['retries','absent','']) await assert.rejects(replace(find,''));
   await assert.rejects(replace('3','4',{code:'other'}));
-  await assert.rejects(replace('const','// delay\nconst'),/highlightLines/);
+  await assert.rejects(replace('return retries','return\n retries'),/highlightLines/);
   await assert.rejects(replace('3','x'.repeat(60)));
   assert.deepEqual(read(),before);
   await replace('3','$&');
@@ -134,7 +134,7 @@ test('v0.15 code grows past its own bound arrow but neither edit path can cover 
   assert(Object.values(saved.snapshot.store).some(b=>b.fromId===arrow && b.toId===shapeId));
   await assert.rejects(update({replace:{find:'const',replacement:'x'.repeat(80)}}),/growth blocked/);
   await assert.rejects(update({code:'x'.repeat(90)+'\nreturn retries'}),/growth blocked/);
-  await assert.rejects(update({code:'// moved\n'+code.code}),/highlightLines/);
+  await assert.rejects(update({code:'// moved\nreturn\n retries'}),/highlightLines/);
   assert.deepEqual(read(),saved);
   assert(saved.snapshot.store[other]);
 });

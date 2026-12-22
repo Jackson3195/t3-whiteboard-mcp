@@ -53,9 +53,9 @@ export function panelApp() {
     getHostContext: () => ({ theme: theme.matches ? 'dark' : 'light', outdated }),
     getHostCapabilities: () => ({ updateModelContext: {} }),
     sendSizeChanged() {},
-    markDirty() {
-      if (lastContext && !lastContext.unsaved) {
-        lastContext = { ...lastContext, unsaved: true };
+    setUnsaved(unsaved) {
+      if (lastContext && lastContext.unsaved !== unsaved) {
+        lastContext = { ...lastContext, unsaved };
         publishContext();
       }
     },

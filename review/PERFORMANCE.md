@@ -142,3 +142,13 @@ T3 controls sidebar docking. A new tab currently needs the status check and two 
 ## Reproduce
 
 From the checkout with dependencies installed and the editor built, run `node review/benchmark.mjs`. The benchmark uses Brave if installed, otherwise Playwright Chromium or the executable specified by `CHROMIUM_PATH`. It creates an isolated server and removes its temporary data at exit. The benchmark does not touch the user's boards or restart the shared service.
+
+## v0.16 placement benchmarks
+
+Build the editor first. Run `npm run benchmark:placement` to rotate three paths on disposable boards in Chromium. Each gets two warm-ups and 20 measured attempts. The clock starts with the prepared task and ends after checking the saved revision count, existing records, exact new positions, visible labels and clean viewer. See `.build/placement/warm.json` for calls, bytes, timings, failures, median and p95. The absolute path knows geometry. Single relative draws rely on returned IDs. The batch uses earlier item references. These timings exclude model generation.
+
+For authored trials, give a fresh agent this task and record its submission timestamp in ISO format. Alternate absolute and batch paths. Supply the same board details and the matching input schema.
+
+> Return a JSON array of three box items in order. Place Check policy (240×95) right of Intake, Queue (240×85) below Check policy, and Send (180×85) right of Queue. Align leading edges. Leave 40 units between cards. Intake starts at (48,54) and measures 190×82. A reserved card at (292,44) measures 206×140. Skip it with 40 clearance. Use text, type, w and h plus the chosen positioning fields.
+
+For absolute use x and y. For batch use relative with anchor seed for Intake, @1 or @2 for the preceding boxes and side rightOf or below. Pipe the response to `node review/placement-benchmark.mjs --agent batch MODEL REQUESTED_AT_ISO` or replace batch with absolute. The harness supplies the frame, revision and actual seed ID. Run `npm run benchmark:placement -- --summary` to group recorded attempts by model and path. Use a fresh output directory per experiment. The JSONL log retains invalid submissions and records the wall time from the supplied timestamp through fresh viewer setup and correctness checks. Percentiles use successes only. Always report failure counts alongside them. Run at least 20 independent attempts per path before making speed claims. This measures the chosen harness, including time to pipe the answer. T3 docking and native tool discovery are separate.

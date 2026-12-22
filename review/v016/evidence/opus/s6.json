@@ -1,0 +1,141 @@
+{
+  "tools_base": {
+    "count": 22,
+    "bytes": 34866
+  },
+  "tools_proto": {
+    "count": 23,
+    "bytes": 35853
+  },
+  "offline": {
+    "singles": {
+      "calls": 5,
+      "in": 844,
+      "out": 1038,
+      "callsMs": {
+        "n": 20,
+        "median": 539.6,
+        "p95": 575.4
+      }
+    },
+    "readAbsolute": {
+      "calls": 2,
+      "in": 461,
+      "out": 651,
+      "callsMs": {
+        "n": 20,
+        "median": 108.6,
+        "p95": 122.1
+      }
+    },
+    "batch": {
+      "calls": 1,
+      "in": 616,
+      "out": 328,
+      "callsMs": {
+        "n": 20,
+        "median": 107.8,
+        "p95": 113.2
+      }
+    }
+  },
+  "viewer": {
+    "singles": {
+      "calls": 5,
+      "in": 839,
+      "out": 1033,
+      "callsMs": {
+        "n": 20,
+        "median": 49.7,
+        "p95": 82.5
+      },
+      "visibleMs": {
+        "n": 20,
+        "median": 67.7,
+        "p95": 97.7
+      }
+    },
+    "readAbsolute": {
+      "calls": 2,
+      "in": 459,
+      "out": 648,
+      "callsMs": {
+        "n": 20,
+        "median": 4.6,
+        "p95": 5.9
+      },
+      "visibleMs": {
+        "n": 20,
+        "median": 21.1,
+        "p95": 29.8
+      }
+    },
+    "batch": {
+      "calls": 1,
+      "in": 615,
+      "out": 327,
+      "callsMs": {
+        "n": 20,
+        "median": 3.9,
+        "p95": 5.7
+      },
+      "visibleMs": {
+        "n": 20,
+        "median": 20.8,
+        "p95": 29.1
+      }
+    }
+  },
+  "scale": [
+    {
+      "shapes": 100,
+      "full": {
+        "bytes": 19469,
+        "n": 20,
+        "median": 0.8,
+        "p95": 1.1
+      },
+      "delta": {
+        "bytes": 231,
+        "n": 20,
+        "median": 0.9,
+        "p95": 1.5
+      }
+    },
+    {
+      "shapes": 500,
+      "full": {
+        "bytes": 97139,
+        "n": 20,
+        "median": 2.7,
+        "p95": 3.3
+      },
+      "delta": {
+        "bytes": 231,
+        "n": 20,
+        "median": 2.8,
+        "p95": 2.9
+      }
+    },
+    {
+      "shapes": 2000,
+      "full": {
+        "bytes": 390382,
+        "n": 20,
+        "median": 10.4,
+        "p95": 11.5
+      },
+      "delta": {
+        "bytes": 232,
+        "n": 20,
+        "median": 11.4,
+        "p95": 11.9
+      }
+    }
+  ],
+  "transportFloor": {
+    "n": 50,
+    "median": 0.1,
+    "p95": 0.2
+  }
+}

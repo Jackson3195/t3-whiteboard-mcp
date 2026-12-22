@@ -127,7 +127,36 @@ The first open or save creates `~/.t3-whiteboards/boards.sqlite`. It keeps the c
 
 The installed desktop host accepts a 5 MiB app and 256 KiB messages from the iframe. The editor compresses larger documents, limits individual imports to 150 KiB, and reduces PNG resolution if needed. A save that still exceeds the message limit stays pending. The direct MCP storage limits above are larger.
 
-### Board maintenance in v0.15
+### Batch placement and previews in v0.16
+
+Inside one existing page frame, pass relative boxes, notes grids and code blocks together. Reference a saved sibling ID or an earlier item's one-based position. Each grid counts as one item regardless of its number of stickies. Items reserve space in order. The entire batch fits and saves in one revision. A bad last item leaves the board untouched. Use absolute coordinates for a separate batch with connectors.
+
+```json
+{
+  "boardId": "default", "expectedRevision": 8,
+  "items": [
+    {"type":"code","language":"typescript","code":"const tries = 3","relative":{"anchor":"shape:policy","side":"rightOf"}},
+    {"type":"box","w":340,"h":90,"text":"When retries run out","relative":{"anchor":"@1","side":"below"}},
+    {"type":"notes","rows":[["Log the last error","Tell the owner"]],"relative":{"anchor":"@2","side":"below"}}
+  ]
+}
+```
+
+Set `preview:true` on `board_draw`, `board_edit` or `board_move` for a visual proposal in a current side panel. Choose `panelId` if several tabs show that board. Use up to 100 unbound standard rectangles, notes or code blocks in one existing unrotated top-level frame. Omit reflow, new frames and dryRun. The overlay shows added cards in green and edits or moves in purple, with an amber outline for frame growth. It illustrates content and location. Native card styling can differ. Dismiss discards the proposal. **Apply locally** creates one undoable change. Only Save commits it. A draft, newer revision, page change or disconnect invalidates the preview. No agent approval token exists. Reload older tabs before previewing.
+
+Use `board_repair` on an explicit selection spanning several independent columns. Horizontal positions stay fixed. Slightly offset frames can share a moving stack when their left edges span at most 24 units and overlap covers at least 90% of the narrower frame. Wider gaps remain. Ambiguous stacks or new intersections block the entire request. `board_inspect` reports side gaps below 80 units as `column-gap`. Review them manually.
+
+### Incremental compact reads
+
+With a complete cached compact board or frame at revision 8, request `board_read` with `{"boardId":"default","sinceRevision":8}`. Optionally supply the same `frameId` and pin the target with `revision`. No other filters or paging apply. Always use the returned target revision for the next read.
+
+- `mode:"delta"` gives net changes for pages, shapes and bindings. For each present collection remove IDs in `remove` and replace or insert `upsert` rows by ID. Missing collections are unchanged. A child leaving the frame counts as removed. The frame itself is separate from its descendants. A scoped delta includes `frame` when its record changes, and a full scoped refresh always includes it.
+- `mode:"full"` replaces the compact cache if the base is unavailable or the delta would be larger. `mode:"refresh"` asks you to read again, for example if the frame disappeared or the response would exceed 1 MiB. Page large reads with a pinned revision.
+- `compactOnly:true` applies to every mode. Stacking order, fill, assets, rich formatting and other omitted fields require a full snapshot. `unrepresented` flags changed records whose compact rows stayed identical, with up to 50 IDs. Never use a compact cache to replace a document.
+
+Run `npm run benchmark:placement` after building to compare three paths on disposable boards. See [benchmark instructions](review/PERFORMANCE.md) for authored trials.
+
+### Board maintenance
 
 Start with `board_inspect` to check top-level frame spacing and direct children on a saved page. Pass `pageId` on a multi-page board or supply `frameIds` to narrow the check. The report lists up to 100 issues, a total `issueCount`, and `unmeasured` with up to 50 skipped IDs. It checks at most 500 frames and 5,000 direct children. Rectangle overlaps are geometric candidates. Text clipping is an estimate for unscaled sans rectangles and stickies. Loose content, connectors, nested frames, rotations and unsupported styles can have incomplete coverage. A zero issue count only covers the checks performed. During a local draft or busy gesture, inspection uses the saved labels and can measure them offline.
 
@@ -141,13 +170,13 @@ Use `board_repair` on an explicit stack of page frames. The default mode returns
 - `apply` commits the computed changes directly in one revision. Use it only when the user wants the change saved. Repeating a completed repair with the current revision leaves the revision unchanged.
 - Repair grows frames to the right and down around overflowing content and pushes aligned lower frames down to restore 160 units of space. It preserves child coordinates and larger gaps. It refuses ambiguous stacks, negative insets, locked targets, external bindings and obstructions. Complex geometry can require a synced viewer. Repair does not rewrite labels or separate overlapping children.
 
-Place one box, code block or notes grid inside an existing top-level frame with `board_draw`. The anchor identifies the frame. Omit x and y. The server searches in the requested direction with 40 units of clearance, skips occupied slots and fits the frame. Choose `rightOf`, `leftOf`, `above` or `below`. Lower frames move only with explicit `reflow:true`.
+Place boxes, code blocks or notes grids inside an existing top-level frame with `board_draw`. The anchor identifies the frame. Omit x and y. The server searches in the requested direction with 40 units of clearance, skips occupied slots and fits the frame. Choose `rightOf`, `leftOf`, `above` or `below`. Lower frames move only with explicit `reflow:true`.
 
 ```json
 {"boardId":"default","expectedRevision":8,"items":[{"type":"code","language":"typescript","code":"const retries = 3","relative":{"anchor":"shape:policy","side":"rightOf"}}]}
 ```
 
-Use `board_edit` to replace a unique literal substring in a code block. Missing, empty and ambiguous search strings fail. The replacement can be empty. Omit `code` when using `replace`. When changing line count in a highlighted block, supply the new `highlightLines` or an empty array to clear them. Full-source edits that leave the prefix through the last highlight untouched can retain those highlights. Both full and incremental code edits check for sibling collisions on growth. Arrows bound to the edited block follow its edges.
+Use `board_edit` to replace a unique literal substring in a code block. Missing, empty and ambiguous search strings fail. The replacement can be empty. Omit `code` when using `replace`. Highlights follow identifiable lines through insertion, removal and reordering. Supply explicit one-based `highlightLines` on ambiguous edits or an empty array to clear them. The editor keeps typing enabled, removes uncertain marks and shows a notice. Explicit overrides win. New blocks reject out-of-range marks and deduplicate repeated numbers. Changing only settings such as language or filename preserves legacy marks. Both full and incremental code edits check for sibling collisions on growth. Arrows bound to the edited block follow its edges.
 
 ```json
 {"boardId":"default","expectedRevision":9,"changes":[{"shapeId":"shape:source","replace":{"find":"retries = 3","replacement":"retries = 4"}}]}

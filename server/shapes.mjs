@@ -1,3 +1,5 @@
+import { previewFields, withPreview } from './preview.mjs';
+import { mapHighlights } from '../shared/highlights.mjs';
 import { obstacles, intersects, planFrame, frameRect, requirePlacement } from './placement.mjs';
 import { codeChanges, setCode } from './code.mjs';
 import { codeOptions, maxCode } from '../shared/code.mjs';
@@ -61,20 +63,18 @@ async function edit(doc, { changes, reflow, dryRun }, panels, thread) {
       }
       const highlights = codeOptions(shape).highlightLines;
       if (options.highlightLines === undefined && highlights?.length && code !== original) {
-        const lines = code.split('\n'), previous = original.split('\n');
-        // A full-source append below all highlighted lines preserves their positions.
-        const prefix = Math.max(...highlights);
-        if (lines.length !== previous.length && (replace ||
-            !isDeepStrictEqual(previous.slice(0,prefix), lines.slice(0,prefix)))) {
-          throw new Error('Supply updated highlightLines when changing the line count.');
-        }
+        const mapped = mapHighlights(original, code, highlights, replace);
+        if (mapped.lost) throw new Error('Ambiguous code edit. Supply updated highlightLines or [] to clear them.');
+        options.highlightLines = mapped.lines;
       }
       const old = frameRect(shape);
       if (Object.keys(options).some(k => !(k in codeChanges))) throw new Error('Use code, language, filename, lineNumbers or highlightLines.');
       const parent = doc.records[shape.parentId];
       if (parent.type === 'frame' && !affected.has(parent.id)) affected.set(parent.id, frameRect(parent));
       if (parent.type === 'frame') doc.frame(parent.id, true);
-      setCode(doc, shape, code, { ...codeOptions(shape), ...options });
+      setCode(doc, shape, code, { ...codeOptions(shape), ...options }, {
+        preserveHighlights: code === original && options.highlightLines === undefined,
+      });
       if (shape.props.w > old.w || shape.props.h > old.h) grown.push(shape);
       schema.types.shape.validate(shape);
       continue;
@@ -183,7 +183,7 @@ export function registerShapes(tool, store, thread, panels, id) {
     return documentFor(store, thread, args);
   }
   tool('board_edit', 'Edit saved shapes in place in one revision. Use replace {find,replacement} for a unique code substring. One change per shapeId. Use frame_update for frames and board_move to reposition. Arrow endpoints are unbound pairs x1,y1 or x2,y2 in parent coordinates.', {
-    ...write,
+    ...write, ...previewFields,
     reflow: z.boolean().optional().describe('Allow lower frames to move when at most one code frame grows'),
     dryRun: z.boolean().optional(),
     changes: z.array(z.strictObject({
@@ -197,7 +197,7 @@ export function registerShapes(tool, store, thread, panels, id) {
       dashed: z.boolean().optional().describe('Geo or arrow'),
       x1: coord, y1: coord, x2: coord, y2: coord,
     })).min(1).max(500),
-  }, args => edit(load(args), args, panels, thread), false);
+  }, args => withPreview(store,thread,panels,args, db=>edit(documentFor(db,thread,args),args,panels,thread)), false);
   tool('board_delete', 'Delete only the listed saved shapes in one revision. Include all descendants of deleted containers. Surviving arrows bound to deleted targets block deletion. Use frame_remove to unwrap.', {
     ...write, shapeIds: z.array(id).min(1).max(500),
   }, args => remove(load(args), args.shapeIds), false, { destructiveHint: true });

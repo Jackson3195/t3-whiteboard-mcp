@@ -1,0 +1,897 @@
+{
+  "threeColumns": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 4,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        460,
+        400,
+        300
+      ],
+      "A3": [
+        0,
+        920,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        200
+      ],
+      "B2": [
+        480,
+        360,
+        400,
+        200
+      ],
+      "C1": [
+        960,
+        0,
+        400,
+        500
+      ],
+      "C2": [
+        960,
+        660,
+        400,
+        200
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "threeColumnsFit": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 4,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        480
+      ],
+      "A2": [
+        0,
+        640,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        200
+      ],
+      "B2": [
+        480,
+        360,
+        400,
+        380
+      ],
+      "B3": [
+        480,
+        900,
+        400,
+        200
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "staggeredTops": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 2,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        460,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        150,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        610,
+        400,
+        300
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "columnJitter8": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        8,
+        320,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        320,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "differentWidths": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 2,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        460,
+        300,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        460,
+        400,
+        300
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "centred": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        50,
+        320,
+        300,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "headerOverTwo": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "H": [
+        0,
+        0,
+        880,
+        120
+      ],
+      "A1": [
+        0,
+        140,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        140,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "frame-gap:20",
+      "possible-text-clip"
+    ],
+    "kidsSame": true
+  },
+  "footerUnderTwo": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 1,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "F": [
+        0,
+        460,
+        880,
+        120
+      ]
+    },
+    "remaining": [
+      "possible-text-clip"
+    ],
+    "kidsSame": true
+  },
+  "growWidthIntoNext": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        320,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        320,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "outside-frame",
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "growWidthTightGutter": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 1,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        480,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "oneColumnOnlySelected": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 1,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        460,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        320,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "rowTopsBecomeUneven": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 2,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        480
+      ],
+      "A2": [
+        0,
+        640,
+        400,
+        200
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        200
+      ],
+      "B2": [
+        480,
+        360,
+        400,
+        200
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "swapOrderSelection": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 2,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        460,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        460,
+        400,
+        300
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "spaceFramesHeader": {
+    "ok": true,
+    "pos": [
+      [
+        "H",
+        0,
+        0
+      ],
+      [
+        "A1",
+        0,
+        280
+      ],
+      [
+        "B1",
+        480,
+        280
+      ],
+      [
+        "A2",
+        8,
+        740
+      ]
+    ]
+  },
+  "footerDeepRight": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        500
+      ],
+      "F": [
+        0,
+        520,
+        880,
+        120
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "possible-text-clip"
+    ],
+    "kidsSame": true
+  },
+  "headerWiden": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "H": [
+        0,
+        0,
+        880,
+        120
+      ],
+      "A1": [
+        0,
+        140,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        460,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        140,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        460,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "frame-gap:20",
+      "frame-gap:20",
+      "outside-frame",
+      "frame-gap:20",
+      "possible-text-clip"
+    ],
+    "kidsSame": true
+  },
+  "growInto3": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        320,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        320,
+        400,
+        300
+      ],
+      "C1": [
+        960,
+        0,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "outside-frame",
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "shiftPartial": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        460,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "outside-frame"
+    ],
+    "kidsSame": true
+  },
+  "tightGutter": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 1,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        480,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "stairs": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "S1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "S2": [
+        200,
+        320,
+        400,
+        300
+      ],
+      "S3": [
+        400,
+        640,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "marginal": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "B1": [
+        390,
+        320,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "footerDeepRightShift": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        500
+      ],
+      "F": [
+        0,
+        520,
+        880,
+        120
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "possible-text-clip"
+    ],
+    "kidsSame": true
+  },
+  "headerWidenShift": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "H": [
+        0,
+        0,
+        880,
+        120
+      ],
+      "A1": [
+        0,
+        140,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        460,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        140,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        460,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "frame-gap:20",
+      "frame-gap:20",
+      "outside-frame",
+      "frame-gap:20",
+      "possible-text-clip"
+    ],
+    "kidsSame": true
+  },
+  "growInto3Shift": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "A2": [
+        0,
+        320,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        320,
+        400,
+        300
+      ],
+      "C1": [
+        960,
+        0,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "outside-frame",
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "shiftPartialShift": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ],
+      "B2": [
+        480,
+        460,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "outside-frame"
+    ],
+    "kidsSame": true
+  },
+  "tightGutterShift": {
+    "result": "ok",
+    "revisions": 1,
+    "moves": 1,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        480,
+        300
+      ],
+      "B1": [
+        480,
+        0,
+        400,
+        300
+      ]
+    },
+    "remaining": [],
+    "kidsSame": true
+  },
+  "stairsShift": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "S1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "S2": [
+        200,
+        320,
+        400,
+        300
+      ],
+      "S3": [
+        400,
+        640,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20",
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "marginalShift": {
+    "result": "Ambiguous stack or new column conflict.",
+    "revisions": 0,
+    "pos": {
+      "A1": [
+        0,
+        0,
+        400,
+        300
+      ],
+      "B1": [
+        390,
+        320,
+        400,
+        300
+      ]
+    },
+    "remaining": [
+      "frame-gap:20"
+    ],
+    "kidsSame": true
+  },
+  "pageTitle_noPanel": "Open a live panel to check obstacles.",
+  "pageTitle_panel": [
+    460
+  ],
+  "titleBetween_noPanel": "Open a live panel to check obstacles.",
+  "titleBetween_panel": "An unselected shape obstructs the repair.",
+  "looseArrow_noPanel": "Open a live panel to check obstacles.",
+  "looseArrow_panel": "An unselected shape obstructs the repair."
+}

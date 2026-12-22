@@ -17,11 +17,18 @@ For longer work on an open board, add a short public `activity` label to the ini
 
 On v0.14 a targeted read without a revision highlights the section for 12 seconds. For longer work keep declaring and renewing activity. Check `board_list` for `activitySubscribed`, `activityVisible` and `outdated`. If sent is zero or a read returns `activityDelivery`, use its reason and action. For an outdated viewer ask the user to save drafts and reload the browser tab once. Never reload over a draft.
 
+## Editing on v0.16+
+
+- In one top-level frame, batch relative boxes, notes grids and code blocks in one `board_draw`. Each needs `relative:{"anchor":"shape:id","side":"rightOf"}` without x/y. Use `@1` for the first earlier item, `@2` for the second. Each grid reserves one area. Forward references, connectors and mixed coordinates require a different plan.
+- For a user review, add `preview:true` to draw, edit or move for unbound standard cards inside one page frame. The user can Apply locally and Save. Never follow Dismiss with a write. For several frame stacks, use `board_repair` with explicit frame IDs.
+- With a complete compact cache, `board_read` accepts `sinceRevision` and optionally the same frameId. Apply delta upserts and removals by ID, replace on full, reread on refresh. Check unrepresented for hidden changes. Never save the cache as a snapshot.
+- Highlights follow unambiguous edits. Supply explicit lines if asked. On v0.15 changing line counts requires explicit lines.
+
 ## Editing and maintenance on v0.15+
 
 - Check saved layout with `board_inspect`. Treat unmeasured shapes as unknown. For a specified aligned stack use `board_repair` with frameIds and expectedRevision. Default plan, mode preview for an on-canvas proposal, mode apply for one save. Never apply again after the user accepts locally.
 - For one box, notes grid or code block use `board_draw` with item `relative:{"anchor":"shape:id","side":"rightOf"}` instead of x and y. The anchor must be in a page frame. Leave reflow off unless movement is intended.
-- Patch flows around fixed code and stickies. For exact code changes send `board_edit` with `changes:[{"shapeId":"shape:id","replace":{"find":"old","replacement":"new"}}]`. Use unique literal context and update highlightLines when changing line count.
+- Patch flows around fixed code and stickies. For exact code changes send `board_edit` with `changes:[{"shapeId":"shape:id","replace":{"find":"old","replacement":"new"}}]`. Use unique literal context and check highlightLines on ambiguous replacements.
 
 ## Frame spacing
 

@@ -43,7 +43,11 @@ async function inspect(doc, args, panels, thread) {
     for (const other of frames) {
       if (other === f || (chosen.has(other) && byPosition(other,f) < 0)) continue;
       const b = frameRect(other);
-      if (!across(a,b)) continue;
+      if (!across(a,b)) {
+        const gap = Math.max(a.x,b.x)-Math.min(a.x+a.w,b.x+b.w);
+        if (gap < 80 && a.y < b.y+b.h && b.y < a.y+a.h) warn('column-gap',[f.id,other.id],{gap,recommended:80});
+        continue;
+      }
       const [upper,lower] = byPosition(f,other) < 0 ? [f,other] : [other,f];
       const gap = lower.y - upper.y - upper.props.h;
       if (gap < frameGap) warn(gap < 0 ? 'frame-overlap' : 'frame-gap',
@@ -92,6 +96,8 @@ function blocked(reason, ...ids) {
 async function repair(doc, args, panels, thread) {
   const {page, peers, frames, selected} = scope(doc,args);
   const before = new Map(frames.map(f => [f,frameRect(f)]));
+  // Track the full moving chain. Pairwise tolerance alone accepts a staircase.
+  const spans = new Map(selected.map(f => [f,[f.x,f.x]]));
   const prior = [], moves = [];
   for (const f of selected) {
     doc.frame(f.id,true);
@@ -105,9 +111,14 @@ async function repair(doc, args, panels, thread) {
     }
     for (const upper of prior) {
       if (!across(frameRect(f),frameRect(upper)) || f.y >= upper.y+upper.props.h+frameGap) continue;
-      if (!across(before.get(upper),before.get(f)) || f.x !== upper.x || before.get(f).y === before.get(upper).y) {
+      const a = before.get(upper), b = before.get(f);
+      const edges = [...spans.get(upper), ...spans.get(f)];
+      const left = Math.min(...edges), right = Math.max(...edges);
+      const overlap = Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+      if (a.y === b.y || right-left > 24 || overlap < 0.9*Math.min(a.w,b.w)) {
         blocked('Ambiguous stack or new column conflict.',upper.id,f.id);
       }
+      spans.set(f,[left,right]);
       f.y = upper.y+upper.props.h+frameGap;
     }
     prior.push(f);
@@ -141,7 +152,7 @@ export function registerMaintenance(tool,store,thread,panels,id) {
   tool('board_inspect','Read saved page frame gaps, overlaps, overflow and possible text clipping. Optional frameIds scope. Check unmeasured and issueCount for incomplete coverage.',{
     ...common,frameIds:frameIds.optional(),
   },args => inspect(documentFor(store,thread,args),args,panels,thread));
-  tool('board_repair','Fit selected page frames and open tight vertical gaps within aligned stacks. Default plan only. preview displays a local proposal in one viewer. apply saves once. Child overlaps and labels are untouched.',{
+  tool('board_repair','Fit selected page frames and open tight vertical gaps within independent stacks (up to 24 units of drift). Default plan only. preview displays a local proposal in one viewer. apply saves once. Child overlaps and labels are untouched.',{
     ...common,expectedRevision:z.int().positive(),frameIds,
     mode:z.enum(['plan','preview','apply']).default('plan'),panelId:id.optional(),
   },args => repair(documentFor(store,thread,args),args,panels,thread),false);

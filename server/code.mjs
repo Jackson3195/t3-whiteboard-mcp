@@ -16,8 +16,14 @@ export const codeChanges = {
 };
 export const settings = z.strictObject(codeFields).omit({code:true});
 
-export function setCode(doc, shape, code, options) {
+export function setCode(doc, shape, code, options, {preserveHighlights = false} = {}) {
   const meta = settings.parse(options);
+  // Older releases allowed stale line numbers. A settings-only change
+  // must preserve them without forcing an unrelated source repair.
+  if (!preserveHighlights) {
+    meta.highlightLines = [...new Set(meta.highlightLines)].sort((a,b)=>a-b);
+    if (meta.highlightLines.at(-1) > code.split('\n').length) throw new Error('highlightLines exceeds the source line count.');
+  }
   const { w, h } = codeSize(code, meta);
   if (w > 100000 || h > 100000) throw new Error('Split this code block into smaller snippets.');
   shape.meta.whiteboardCode = meta;

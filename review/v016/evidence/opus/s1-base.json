@@ -1,0 +1,166 @@
+{
+  "singles": {
+    "calls": 5,
+    "in": 829,
+    "out": 1023,
+    "ms": 899.4,
+    "revisions": 5,
+    "geometry": [
+      [
+        280,
+        40,
+        200,
+        80
+      ],
+      [
+        520,
+        40,
+        200,
+        80
+      ],
+      [
+        760,
+        40,
+        200,
+        80
+      ],
+      [
+        1000,
+        40,
+        200,
+        80
+      ],
+      [
+        1240,
+        40,
+        200,
+        80
+      ]
+    ]
+  },
+  "absoluteKnown": {
+    "calls": 1,
+    "in": 394,
+    "out": 322,
+    "ms": 118.7,
+    "revisions": 1,
+    "geometry": [
+      [
+        280,
+        40,
+        200,
+        80
+      ],
+      [
+        520,
+        40,
+        200,
+        80
+      ],
+      [
+        760,
+        40,
+        200,
+        80
+      ],
+      [
+        1000,
+        40,
+        200,
+        80
+      ],
+      [
+        1240,
+        40,
+        200,
+        80
+      ]
+    ]
+  },
+  "absoluteRead": {
+    "calls": 2,
+    "in": 453,
+    "out": 638,
+    "ms": 121.4,
+    "revisions": 1
+  },
+  "batchRefused": {
+    "ok": false,
+    "error": "MCP error -32602: Input validation error: Invalid arguments for tool board_draw: Supply x and y, or one relative item without coordinates. at items"
+  },
+  "mixedRefused": {
+    "ok": false,
+    "error": "A connector requires two different box keys in this batch."
+  },
+  "relWithConnector": {
+    "ok": false,
+    "error": "MCP error -32602: Input validation error: Invalid arguments for tool board_draw: Supply x and y, or one relative item without coordinates. at items"
+  },
+  "codeSize": [
+    40,
+    160,
+    634,
+    118
+  ],
+  "sameSideTwice": [
+    [
+      280,
+      40,
+      200,
+      80
+    ],
+    [
+      520,
+      40,
+      200,
+      80
+    ]
+  ],
+  "leftNoRoom": {
+    "ok": false,
+    "error": "No space in this direction. Try another side."
+  },
+  "partial": {
+    "saved": 3,
+    "revisions": 3,
+    "err": "Frame placement blocked by frame-overlap:shape:uE3O1gODAoTphux23ncBi"
+  },
+  "partialAbs": {
+    "ok": false,
+    "error": "Frame placement blocked by frame-overlap:shape:YOagIOrJj0wycZr4av84V",
+    "revisions": 0
+  },
+  "frameCreate0": "MCP error -32602: Input validation error: Invalid arguments for tool frame_create: Too small: expected number to be >0 at expectedRevision",
+  "framesSingles": {
+    "calls": 5,
+    "in": 871,
+    "out": 990,
+    "ms": 3.2
+  },
+  "frameXs": [
+    [
+      "A",
+      0,
+      0
+    ],
+    [
+      "B",
+      480,
+      0
+    ],
+    [
+      "C",
+      960,
+      0
+    ],
+    [
+      "D",
+      1440,
+      0
+    ]
+  ],
+  "textSiblingNoPanel": {
+    "ok": false,
+    "error": "Open a live panel to check obstacles."
+  }
+}

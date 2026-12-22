@@ -48,11 +48,16 @@ export function frameCommands() {
     }
 
     const editor = check();
-    if (msg.command === 'previewRepair') {
+    if (msg.command === 'previewRepair' || msg.command === 'previewContent') {
       if (editor.getCurrentPageId() !== pageId) throw new Error('Open the page to preview its frames.');
       const verify = () => {
         if (check(true) !== editor || current.board.revision !== revision ||
-            msg.moves.some(m => editor.getShape(m.id)?.parentId !== pageId)) {
+            msg.moves.some(({id,kind,card}) => {
+              const shape = editor.getShape(id);
+              if (!card || kind === 'Grow') return shape?.parentId !== pageId;
+              return editor.getShape(card.parentId)?.parentId !== pageId ||
+                (kind === 'Add' ? !!shape : shape?.parentId !== card.parentId);
+            })) {
           throw new Error('The board changed. Request a new preview.');
         }
       };

@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whiteboard v0.16 experiments</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground,#243246);font:14px/1.45 var(--font-sans,system-ui)}
+main{max-width:1100px;margin:auto}nav{display:flex;gap:6px;flex-wrap:wrap}
+button{color:inherit;font:inherit;padding:6px 10px;border-radius:7px;border:1px solid var(--border,#c9d3df);background:transparent;cursor:pointer}
+button[aria-pressed=true]{background:var(--primary,#244577);color:var(--primary-foreground,white)}
+.pair:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 16px}figure{margin:0;display:flex;flex-direction:column;justify-content:space-between}
+figcaption{font-size:13px;margin-bottom:8px}figcaption b{display:block;font-size:14px;margin-bottom:3px}
+img{width:100%;display:block;border-radius:var(--radius,9px);border:1px solid var(--border,#d1dbe2)}
+section{margin-top:14px}strong{display:block;margin-bottom:7px}
+.row{display:grid;grid-template-columns:124px 1fr 81px;gap:8px;align-items:center;font-size:13px;padding:2px 0}
+.track{background:var(--secondary,#eaf0f5);border-radius:4px}.bar{height:10px;border-radius:4px;min-width:1px}
+output{text-align:right;font-variant-numeric:tabular-nums}p{color:var(--muted-foreground,#586577);font-size:12px;margin:5px 0 0}
+@media(max-width:530px){.pair:not([hidden]){grid-template-columns:1fr}.row{grid-template-columns:105px 1fr 74px}button{font-size:12px}}
+main{padding:28px}body{background:#f6f8fa}h1{font-size:22px}
+</style><body><main><h1>Whiteboard v0.16 experiments</h1>
+<nav aria-label="Compare scenarios"><button aria-pressed="false">Relative batch</button><button aria-pressed="true">Frame spacing</button><button aria-pressed="false">Code highlights</button><button aria-pressed="false">Change preview</button></nav>
+<div class="pair" hidden><figure><figcaption><b>v0.15</b> Three successive saves place code, a card and two notes.</figcaption><img alt="Relative batch before" src="evidence/1-before.png"></figure><figure><figcaption><b>Prototype</b> One request references earlier items and skips the existing card. All four positions match.</figcaption><img alt="Relative batch after" src="evidence/1-after.png"></figure></div><div class="pair" ><figure><figcaption><b>v0.15</b> The 12 and 18 unit offsets prevent repair. Gaps measure 34 and 18.</figcaption><img alt="Frame spacing before" src="evidence/2-before.png"></figure><figure><figcaption><b>Prototype</b> One save opens both gaps to 160 while preserving every horizontal position.</figcaption><img alt="Frame spacing after" src="evidence/2-after.png"></figure></div><div class="pair" hidden><figure><figcaption><b>v0.15</b> The caller supplies new line numbers 4 and 5 after inserting the comment.</figcaption><img alt="Code highlights before" src="evidence/3-before.png"></figure><figure><figcaption><b>Prototype</b> The same replacement preserves both marked statements without explicit line numbers.</figcaption><img alt="Code highlights after" src="evidence/3-after.png"></figure></div><div class="pair" hidden><figure><figcaption><b>v0.15</b> The editor shows saved content. Frame repair is the only visual preview.</figcaption><img alt="Change preview before" src="evidence/4-before.png"></figure><figure><figcaption><b>Prototype</b> Purple shows the proposed move and rename. Green shows the addition. Local Apply leaves the saved board untouched.</figcaption><img alt="Change preview after" src="evidence/4-after.png"></figure></div>
+<section><strong>Time to a verified drawing</strong><div class="row"><span>Three relative calls</span><div class="track"><div class="bar" style="background:var(--chart-1, #6d82bf);width:100%"></div></div><output>73.59 ms</output></div><div class="row"><span>Fixed coordinates</span><div class="track"><div class="bar" style="background:var(--chart-1, #6d82bf);width:72.9%"></div></div><output>53.65 ms</output></div><div class="row"><span>Relative batch</span><div class="track"><div class="bar" style="background:var(--chart-2, #168179);width:75.28%"></div></div><output>55.4 ms</output></div></section>
+<p>Median of 20 warm runs per path, including browser checks. Coordinates were supplied for the fixed layout.</p>
+<section><strong>Response size on a 500-shape board</strong><div class="row"><span>Compact read</span><div class="track"><div class="bar" style="background:var(--chart-1, #6d82bf);width:100%"></div></div><output>88,515 B</output></div><div class="row"><span>Changes only</span><div class="track"><div class="bar" style="background:var(--chart-2, #168179);width:0.67%"></div></div><output>595 B</output></div></section>
+<p>Both reads recover the same compact records with a cached base. Computing changes took 2.23 ms versus 1.57 ms for the compact read.</p>
+<section><strong>Opus 5.6 pilot from request to verified drawing</strong><div class="row"><span>Fixed coordinates</span><div class="track"><div class="bar" style="background:var(--chart-1, #6d82bf);width:100%"></div></div><output>7.147 s</output></div><div class="row"><span>Relative batch</span><div class="track"><div class="bar" style="background:var(--chart-2, #168179);width:77.88%"></div></div><output>5.566 s</output></div></section>
+<p>One prompt per path. Includes task startup and a fresh browser. Both worked on the first attempt.</p>
+</main><script>
+const buttons=Array.from(document.querySelectorAll('button'))
+buttons.forEach((b,i)=>b.onclick=()=>{
+  buttons.forEach((other,k)=>other.setAttribute('aria-pressed',String(k===i)))
+  document.querySelectorAll('.pair').forEach((pair,k)=>pair.hidden=i!==k)
+})
+</script></body></html>

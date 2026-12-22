@@ -1,0 +1,109 @@
+{
+  "fullCompact": {
+    "shapes": 320,
+    "bytes": 70363
+  },
+  "steps": {
+    "editOne": {
+      "changed": 1,
+      "removed": 0,
+      "bytes": 256,
+      "ms": 3.9,
+      "fullMs": 2.9,
+      "replicaEqual": true
+    },
+    "deletePlain": {
+      "changed": 0,
+      "removed": 1,
+      "bytes": 95,
+      "ms": 2.5,
+      "fullMs": 2.9,
+      "replicaEqual": true
+    },
+    "deleteConnected": {
+      "changed": 0,
+      "removed": 3,
+      "removedBindings": 2,
+      "bytes": 239,
+      "ms": 2.4,
+      "fullMs": 3,
+      "replicaEqual": true
+    },
+    "deleteThenRestoreSameId": {
+      "changed": 0,
+      "removed": 0,
+      "bytes": 66,
+      "ms": 3.1,
+      "fullMs": 3.8,
+      "replicaEqual": true
+    },
+    "threeRevisions": {
+      "changed": 3,
+      "removed": 0,
+      "bytes": 704,
+      "ms": 3.1,
+      "fullMs": 2.4,
+      "replicaEqual": true
+    },
+    "addAndDeleteBetween": {
+      "changed": 0,
+      "removed": 0,
+      "bytes": 66,
+      "ms": 2.8,
+      "fullMs": 2.7,
+      "replicaEqual": true
+    },
+    "frameMove": {
+      "changed": 1,
+      "removed": 0,
+      "bytes": 212,
+      "ms": 2.2,
+      "fullMs": 2.5,
+      "replicaEqual": true
+    },
+    "unwrapFrame": {
+      "changed": 31,
+      "removed": 1,
+      "bytes": 6209,
+      "ms": 2.4,
+      "fullMs": 3.4,
+      "replicaEqual": true
+    },
+    "moveBetweenFrames": {
+      "oldFrameRemoved": 1,
+      "newFrameNew": 1
+    },
+    "zOrderOnly": {
+      "changed": 1,
+      "replicaKnowsNewOrder": false
+    },
+    "fieldMissingFromCompact": {
+      "changed": 1,
+      "visibleInRow": false
+    },
+    "noChange": {
+      "bytes": 66,
+      "changed": 0
+    },
+    "future": "since is newer than the saved board.",
+    "everythingMoved": {
+      "deltaBytes": 62978,
+      "fullBytes": 68590
+    },
+    "randomRounds": {
+      "rounds": 60,
+      "replicaEqual": 60
+    }
+  },
+  "releasedReadOfDeletedId": {
+    "shapes": 0,
+    "total": 0,
+    "mentionsMissing": false
+  },
+  "releasedHistoryRow": {
+    "name": "d",
+    "revision": 189,
+    "savedAt": "2026-12-22 22:15:30"
+  },
+  "releasedFrameRead": 6496
+}

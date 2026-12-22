@@ -77,3 +77,8 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; font: 14px -apple
 .repair-bar { top: auto; bottom: 86px; flex-wrap: wrap; justify-content: center; font-size: 13px; gap: 6px; }
 .repair-bar .apply, .bar button[aria-pressed=true] { background: var(--accent); color: white; }
 .repair-bar .apply:enabled:hover, .bar button[aria-pressed=true]:enabled:hover { background: #244ab9; }
+.preview-origin { opacity: .25 !important; }
+.repair-layer .proposal { --ink: #7043b4; border: 0; outline: 3px dashed var(--ink); background: #f5efff; color: #33234d; }
+.repair-layer .proposal[data-kind=Add] { --ink: #087660; background: #e5fbf3; color: #10483f; }
+.proposal-label { position: absolute; bottom: 100%; left: 0; background: var(--ink); color: white; border-radius: 4px 4px 0 0; font-size: 12px; font-weight: 600; padding: 3px 7px; white-space: nowrap; }
+.proposal-body { display: grid; box-sizing: border-box; place-content: center; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; text-align: center; transform-origin: top left; }

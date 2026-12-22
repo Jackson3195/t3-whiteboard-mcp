@@ -1,0 +1,32 @@
+[
+  {
+    "arm": "before",
+    "receivedMs": 1797977623053,
+    "inputBytes": 191,
+    "readyMs": 1797977624505,
+    "savedMs": 1797977624509,
+    "correctMs": 1797977624566,
+    "passed": true,
+    "requestedAt": "2026-12-22T22:13:37.419Z",
+    "executedModel": "claude-opus-5-6",
+    "throughPaintMs": 7147,
+    "dispatchMs": 1797977609565,
+    "prompt": "Timed spike. Complete this synthetic drawing using one terminal command now. Do not inspect files or use live whiteboard. Send a JSON array of three box items via stdin to `node review/v016/pilot.mjs before` using a quoted heredoc. It runs isolated v0.15 board_draw with frame and fit supplied. Each item has type:'box', text, w, h, x, y. Place 'Check policy' (240x95) directly right of Intake, 'Queue' (240x85) directly below Check policy, then 'Send' (180x85) directly right of Queue. Align tops on right moves, left edges on down moves. Gap 40. Intake is at x=48 y=54 w=190 h=82, an existing reserved card at x=292 y=44 w=206 h=140 blocks the first slot, skip that obstacle with 40 clearance. Preserve order and exact case. If check fails fix and rerun. Report result briefly. No other work.",
+    "raw": "[{\"type\":\"box\",\"text\":\"Check policy\",\"x\":538,\"y\":54,\"w\":240,\"h\":95},\n{\"type\":\"box\",\"text\":\"Queue\",\"x\":538,\"y\":189,\"w\":240,\"h\":85},\n{\"type\":\"box\",\"text\":\"Send\",\"x\":818,\"y\":189,\"w\":180,\"h\":85}]"
+  },
+  {
+    "arm": "after",
+    "receivedMs": 1797977644497,
+    "inputBytes": 276,
+    "readyMs": 1797977645949,
+    "savedMs": 1797977645953,
+    "correctMs": 1797977646013,
+    "passed": true,
+    "requestedAt": "2026-12-22T22:14:00.447Z",
+    "executedModel": "claude-opus-5-6",
+    "throughPaintMs": 5566,
+    "dispatchMs": 1797977633455,
+    "prompt": "Timed spike. Complete this synthetic drawing using one terminal command now. Do not inspect files or use live whiteboard. Send a JSON array of three box items via stdin to `node review/v016/pilot.mjs after` using a quoted heredoc. It runs isolated prototype board_draw with frame and fit supplied. Each item has type:'box', text, w, h, relative:{anchor,side}. Anchor 'seed' means Intake, '@1' first new item, '@2' second. Sides 'rightOf' or 'below'. Place 'Check policy' (240x95) directly right of Intake, 'Queue' (240x85) directly below Check policy, then 'Send' (180x85) directly right of Queue. Align tops on right moves, left edges on down moves. Gap 40. An existing reserved card blocks the first slot, placement skips obstacles with 40 clearance automatically. Preserve order and exact case. If check fails fix and rerun. Report result briefly. No other work.",
+    "raw": "[{\"type\":\"box\",\"text\":\"Check policy\",\"w\":240,\"h\":95,\"relative\":{\"anchor\":\"seed\",\"side\":\"rightOf\"}},\n{\"type\":\"box\",\"text\":\"Queue\",\"w\":240,\"h\":85,\"relative\":{\"anchor\":\"@1\",\"side\":\"below\"}},\n{\"type\":\"box\",\"text\":\"Send\",\"w\":180,\"h\":85,\"relative\":{\"anchor\":\"@2\",\"side\":\"rightOf\"}}]"
+  }
+]

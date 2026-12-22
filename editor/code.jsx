@@ -1,3 +1,4 @@
+import { mapHighlights } from '../shared/highlights.mjs';
 import { useMemo, useState } from 'react';
 import { createShapeId, GeoShapeUtil, HTMLContainer, Rectangle2d, toRichText, useValue } from 'tldraw';
 import Prism from 'prismjs';
@@ -39,7 +40,7 @@ function tokenize(source, language) {
   return lines;
 }
 
-function Source({ shape, dark }) {
+export function Source({ shape, dark }) {
   const { w, h } = shape.props;
   const { language, filename, highlightLines, lineNumbers } = codeOptions(shape);
   const source = label(shape);
@@ -67,7 +68,13 @@ function Block({ editor, shape }) {
   const [copy, setCopy] = useState('Copy');
   const opts = codeOptions(shape), source = label(shape);
   const { gutter } = codeSize(source, opts);
+  const [lostMarks, setLostMarks] = useState(false);
   function update(code, options = opts) {
+    if (code !== source && opts.highlightLines?.length) {
+      const mapped = mapHighlights(source, code, opts.highlightLines);
+      options = {...options,highlightLines:mapped.lines};
+      if (mapped.lost) setLostMarks(true);
+    }
     const { w, h } = codeSize(code, options);
     if (code.length > maxCode || Math.max(w,h) > 100000) return;
     const props = { w, h, richText: toRichText(code), growY: 0 };
@@ -88,6 +95,10 @@ function Block({ editor, shape }) {
         setTimeout(()=>setCopy('Copy'),1500);
       }}>{copy}</button>
     {editing && <>
+      {lostMarks && <button role="status" onPointerDown={stop} onClick={()=>setLostMarks(false)}
+        style={{position:'absolute',top:-32,left:0,pointerEvents:'all',background:'#ffedba',color:'#442c00',padding:5}}>
+        Unmatched highlights cleared · Dismiss
+      </button>}
       <select aria-label="Code language" value={opts.language} onPointerDown={stop} onKeyDown={stop}
         style={{position:'absolute',top:7,right:92,pointerEvents:'all',font}}
         onChange={e=>update(source,{...opts,language:e.target.value})}>

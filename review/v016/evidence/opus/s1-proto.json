@@ -1,0 +1,122 @@
+{
+  "chain": {
+    "in": 612,
+    "out": 324,
+    "ms": 238.9,
+    "revisions": 1,
+    "geometry": [
+      [
+        280,
+        40,
+        200,
+        80
+      ],
+      [
+        520,
+        40,
+        200,
+        80
+      ],
+      [
+        760,
+        40,
+        200,
+        80
+      ],
+      [
+        1000,
+        40,
+        200,
+        80
+      ],
+      [
+        1240,
+        40,
+        200,
+        80
+      ]
+    ]
+  },
+  "connectorCrossing": {
+    "ok": false,
+    "error": "Frame placement blocked by connector-crossing"
+  },
+  "mixed": [
+    [
+      "geo",
+      280,
+      40,
+      200
+    ],
+    [
+      "geo",
+      40,
+      160,
+      634
+    ],
+    [
+      "geo",
+      714,
+      160,
+      200
+    ],
+    [
+      "note",
+      40,
+      318,
+      null
+    ]
+  ],
+  "mixedFrame": [
+    954,
+    558
+  ],
+  "forward": "Item 0: anchor b must be a saved sibling or the key of an earlier item.",
+  "cycle": "Item 0: anchor b must be a saved sibling or the key of an earlier item.",
+  "dupKey": "Duplicate key: k",
+  "lastItemFails": "Item 1: no space leftOf shape:0MP9vxwzGKZCodIvIfBjY.",
+  "neighbour": "Frame placement blocked by frame-overlap:shape:kULRFuoe9aesFsKXYgV0k",
+  "revisionsAfterRefusals": [
+    1,
+    2,
+    2
+  ],
+  "order": [
+    {
+      "A": 280,
+      "B": 520
+    },
+    {
+      "B": 280,
+      "A": 620
+    }
+  ],
+  "laterAbsolute": {
+    "A": 520,
+    "X": 280
+  },
+  "keyShadowsShapeId": [
+    [
+      40,
+      160,
+      200,
+      80
+    ],
+    [
+      280,
+      160,
+      200,
+      80
+    ]
+  ],
+  "big": {
+    "in": 4018,
+    "ms": 128.8
+  },
+  "bigSingles": {
+    "calls": 40,
+    "in": 6437,
+    "ms": 4405
+  },
+  "bigGeometryEqual": true
+}

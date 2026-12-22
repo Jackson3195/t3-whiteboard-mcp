@@ -39,9 +39,10 @@ export const drawingItems = z.array(z.discriminatedUnion('type', [
     phases: z.array(z.strictObject({
       name: label.max(24), messages: z.array(message).min(1).max(100),
     })).min(1).max(50) }),
-])).min(1).max(500).refine(items => items.every(i => i.type === 'connector' ||
-  (i.relative ? items.length === 1 && i.x === undefined && i.y === undefined :
-    i.x !== undefined && i.y !== undefined)), 'Supply x and y, or one relative item without coordinates.');
+])).min(1).max(500).refine(items => items.some(i => i.relative)
+  ? items.every(i => i.relative && i.x === undefined && i.y === undefined)
+  : items.every(i => i.type === 'connector' || (i.x !== undefined && i.y !== undefined)),
+  'Use either absolute items or only relative boxes, code and notes without coordinates.');
 
 function sequence({ x, y, participants, phases }, box, arrow) {
   if (new Set(participants).size !== participants.length) throw new Error('Duplicate participant.');
@@ -190,20 +191,9 @@ export function appendFrame(doc, pageId, { name, x, y, w, h }) {
   return frame.id;
 }
 
-// Resolve a single lane before appending anything. The normal fit and
-// preflight path checks the final placement again, including label height.
-async function relativeDraw(doc, args, panels, thread) {
-  const [{ relative: { anchor, side }, ...item }] = args.items;
-  const parentId = doc.shape(anchor).parentId;
-  if (doc.records[parentId]?.type !== 'frame') {
-    throw new Error('Use a child of a page frame as the item anchor. To position a new frame, use frame.relative.');
-  }
-  const frame = doc.frame(parentId, true);
-  if (frame.rotation || !frame.parentId.startsWith('page:') || args.frame || args.fit === false ||
-      (args.frameId && frame.id !== args.frameId)) throw new Error('Choose one unrotated page frame containing the anchor and leave fit enabled.');
-  const { pageId } = doc.target(args.pageId, frame.id);
-  const boxes = await obstacles(doc, frame.id, doc.children(frame.id), panels, thread);
-  const a = boxes.get(anchor);
+// Reserve each item in input order. A notes grid is one anchor, even
+// when it expands into many shapes. Local references never use shape IDs.
+function nextSlot(item, side, a, boxes) {
   const target = { x: a.x, y: a.y, w: item.w, h: item.h };
   if (item.type === 'code') Object.assign(target, codeSize(item.code, item));
   if (item.type === 'notes') {
@@ -220,7 +210,29 @@ async function relativeDraw(doc, args, panels, thread) {
   }
   const {x,y} = target;
   if (Math.min(x,y) < 0 || Math.max(x+target.w,y+target.h) > 100000) throw new Error('No space in this direction. Try another side.');
-  return drawBatch(doc, pageId, { ...args, frameId:frame.id, fit:true, items:[{...item,x,y}] }, thread, panels);
+  return target;
+}
+
+async function relativeDraw(doc, args, panels, thread) {
+  const first = args.items[0].relative.anchor;
+  if (first.startsWith('@')) throw new Error('The first anchor must be a saved shape ID.');
+  const parentId = doc.shape(first).parentId;
+  if (doc.records[parentId]?.type !== 'frame') {
+    throw new Error('Use a child of a page frame as the item anchor. To position a new frame, use frame.relative.');
+  }
+  const frame = doc.frame(parentId, true);
+  if (frame.rotation || !frame.parentId.startsWith('page:') || args.frame || args.fit === false ||
+      (args.frameId && frame.id !== args.frameId)) throw new Error('Choose one unrotated page frame containing the anchor and leave fit enabled.');
+  const { pageId } = doc.target(args.pageId, frame.id);
+  const boxes = await obstacles(doc, frame.id, doc.children(frame.id), panels, thread);
+  const items = args.items.map(({relative:{anchor,side}, ...item}, i) => {
+    const a = boxes.get(anchor);
+    if (!a) throw new Error('Item '+(i+1)+' needs a saved sibling ID or an earlier item such as @1.');
+    const target = nextSlot(item, side, a, boxes);
+    boxes.set('@'+(i+1),target);
+    return {...item, x:target.x, y:target.y};
+  });
+  return drawBatch(doc, pageId, {...args, frameId:frame.id, fit:true, items}, thread, panels);
 }
 
 export function draw(store, thread, args, panels) {
